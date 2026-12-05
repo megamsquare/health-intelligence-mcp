@@ -40,7 +40,7 @@ TypeScript `strict: true`, ES2022/NodeNext, Node 20 (Dockerfile `node:20-alpine`
 | e2e: JWT/quota/revocation | `node --env-file=.env e2e-auth.mjs [base-url]` |
 | Local DB | `docker-compose up` |
 
-No `test`/`lint`/`typecheck` script; typechecking is implicit in `build`.
+Unit tests: `npm test` (Vitest 4.1.10, `src/**/*.test.ts`, excluded from the build). No `lint`/`typecheck` script; typechecking is implicit in `build`.
 
 ## Map
 
@@ -128,7 +128,8 @@ the report endpoint (`src/pdf/report-generator.ts`, `GET /reports/:session_id.pd
   of it later but must never be the only copy. This migration is planned, but **no date is set**.
 - `USE_REDIS` is documented but unimplemented — keep it a TODO, not a working toggle.
 - Pre-existing `symptom_sessions` rows have `user_id = NULL` — owned by nobody, not everybody.
-- No automated tests beyond manual e2e scripts; no CI. `scripts/generate-owner-token.ts` exists only on this machine.
+- ~~PDF ingest always failed~~ — **fixed 2026-12-05** (`fix/pdf-parse-v2`): `pdf-parse` 2.x exports classes, and `src/services/document-parser.ts` called the module as a function (the v1 API), so every PDF upload threw. It now uses `new PDFParse({ data }).getText({ pageJoiner: '' })` (no v2 page markers, as v1) and `destroy()`; `@types/pdf-parse` (v1 types) removed. Tests: `src/services/document-parser.test.ts`, PDFs built with `pdf-lib`.
+- Automated tests cover only the document parser so far; the rest is manual e2e scripts; no CI. `scripts/generate-owner-token.ts` exists only on this machine.
 
 ## UNKNOWN / open questions
 
@@ -152,4 +153,4 @@ Maintenance rule. Whenever you change code, config, commands, environment variab
 
 ## Last updated
 
-2026-10-26
+2026-12-05 (PDF ingest fixed for pdf-parse 2; `npm test` with Vitest). Earlier: 2026-10-26

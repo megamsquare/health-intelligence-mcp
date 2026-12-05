@@ -7,7 +7,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "dev": "node --env-file=.env --import=tsx/esm --watch src/server.ts",
-    "migrate": "node --env-file=.env --import=tsx/esm src/db/migrate.ts"
+    "migrate": "node --env-file=.env --import=tsx/esm src/db/migrate.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",
@@ -25,9 +26,9 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "^2.1.0",
     "@types/node": "^22.0.0",
-    "@types/pdf-parse": "^1.1.5",
     "@types/pg": "^8.11.10",
     "tsx": "^4.19.2",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vitest": "4.1.10"
   }
 }
