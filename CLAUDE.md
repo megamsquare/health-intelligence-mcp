@@ -40,7 +40,7 @@ TypeScript `strict: true`, ES2022/NodeNext, Node 20 (Dockerfile `node:20-alpine`
 | e2e: JWT/quota/revocation | `node --env-file=.env e2e-auth.mjs [base-url]` |
 | Local DB | `docker-compose up` |
 
-No `test`/`lint`/`typecheck` script; typechecking is implicit in `build`.
+Unit tests: `npm test` (Vitest 4.1.10, `src/**/*.test.ts`, excluded from the build). No `lint`/`typecheck` script; typechecking is implicit in `build`.
 
 ## Map
 
@@ -105,7 +105,7 @@ validates MCP tool/prompt input; HTTP route bodies are checked by hand. Tool han
 `{ isError: true, ... }`; route handlers mostly let errors throw (bare 500). `console.log`/`error`
 only, no structured logging. Config via `process.env`, fail-fast for the three required secrets.
 
-**Code quality:** the rule in `~/.claude/CLAUDE.md` ("Code quality") applies here. This repo has no lint or tests yet: ESLint, typecheck, Vitest, the unused-code (knip) and duplication (jscpd) checks arrive with its tooling PR; until then run `npx knip` and `npx jscpd src` by hand.
+**Code quality:** the rule in `~/.claude/CLAUDE.md` ("Code quality") applies here. This repo has no lint yet: ESLint, the unused-code (knip) and duplication (jscpd) checks arrive with its tooling PR; until then run `npm test`, `npm run build`, `npx knip` and `npx jscpd src` by hand.
 
 ## Guardrails
 
@@ -130,7 +130,8 @@ the report endpoint (`src/pdf/report-generator.ts`, `GET /reports/:session_id.pd
   of it later but must never be the only copy. This migration is planned, but **no date is set**.
 - `USE_REDIS` is documented but unimplemented — keep it a TODO, not a working toggle.
 - Pre-existing `symptom_sessions` rows have `user_id = NULL` — owned by nobody, not everybody.
-- No automated tests beyond manual e2e scripts; no CI. `scripts/generate-owner-token.ts` exists only on this machine.
+- ~~PDF ingest always failed~~ — **fixed 2026-12-05** (`fix/pdf-parse-v2`): `pdf-parse` 2.x exports classes, and `src/services/document-parser.ts` called the module as a function (the v1 API), so every PDF upload threw. It now uses `new PDFParse({ data }).getText({ pageJoiner: '' })` (no v2 page markers, as v1) and `destroy()`; `@types/pdf-parse` (v1 types) removed. Tests: `src/services/document-parser.test.ts`, PDFs built with `pdf-lib`.
+- Automated tests cover only the document parser so far; the rest is manual e2e scripts; no CI. `scripts/generate-owner-token.ts` exists only on this machine.
 
 ## UNKNOWN / open questions
 
@@ -154,4 +155,4 @@ Maintenance rule. Whenever you change code, config, commands, environment variab
 
 ## Last updated
 
-2026-12-05 (code-quality rule pointer). Earlier: 2026-10-26
+2026-12-05 (code-quality rule pointer). Earlier the same day (PDF ingest fixed for pdf-parse 2; `npm test` with Vitest). Earlier: 2026-10-26

@@ -1,5 +1,4 @@
-import { createRequire } from 'node:module';
-const pdfParse = createRequire(import.meta.url)('pdf-parse') as (buf: Buffer) => Promise<{ text: string }>;
+import { PDFParse } from 'pdf-parse';
 import mammoth from 'mammoth';
 
 export interface ParsedDocument {
@@ -24,10 +23,16 @@ export async function parseDocument(buffer: Buffer, mimeType: string, filename: 
   const ext = filename.split('.').pop()?.toLowerCase() ?? '';
 
   if (mimeType === 'application/pdf' || ext === 'pdf') {
-    const data = await pdfParse(buffer);
-    const lines = data.text.split('\n').map((l: string) => l.trim()).filter(Boolean);
-    const title = lines[0]?.slice(0, 500) || filename;
-    return { title, text: data.text };
+    const parser = new PDFParse({ data: buffer });
+    try {
+      // v2 marks each page ('-- 1 of 3 --') by default; v1, which this was written for, didn't.
+      const { text } = await parser.getText({ pageJoiner: '' });
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      const title = lines[0]?.slice(0, 500) || filename;
+      return { title, text };
+    } finally {
+      await parser.destroy();
+    }
   }
 
   if (
