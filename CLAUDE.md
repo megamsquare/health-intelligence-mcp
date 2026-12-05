@@ -105,6 +105,8 @@ validates MCP tool/prompt input; HTTP route bodies are checked by hand. Tool han
 `{ isError: true, ... }`; route handlers mostly let errors throw (bare 500). `console.log`/`error`
 only, no structured logging. Config via `process.env`, fail-fast for the three required secrets.
 
+**Code quality:** the rule in `~/.claude/CLAUDE.md` ("Code quality") applies here. This repo has no lint yet: ESLint, the unused-code (knip) and duplication (jscpd) checks arrive with its tooling PR; until then run `npm test`, `npm run build`, `npx knip` and `npx jscpd src` by hand.
+
 ## Guardrails
 
 - Never open real `.env` files or write secret/credential values anywhere — names only, now and future.
@@ -153,4 +155,4 @@ Maintenance rule. Whenever you change code, config, commands, environment variab
 
 ## Last updated
 
-2026-12-05 (PDF ingest fixed for pdf-parse 2; `npm test` with Vitest). Earlier: 2026-10-26
+2026-12-05 (code-quality rule pointer). Earlier the same day (PDF ingest fixed for pdf-parse 2; `npm test` with Vitest). Earlier: 2026-10-26
