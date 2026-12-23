@@ -141,7 +141,7 @@ the report endpoint (`src/pdf/report-generator.ts`, `GET /reports/:session_id.pd
 - ~~PDF ingest always failed~~ — **fixed 2026-12-05** (`fix/pdf-parse-v2`): `pdf-parse` 2.x exports classes, and `src/services/document-parser.ts` called the module as a function (the v1 API), so every PDF upload threw. It now uses `new PDFParse({ data }).getText({ pageJoiner: '' })` (no v2 page markers, as v1) and `destroy()`; `@types/pdf-parse` (v1 types) removed. Tests: `src/services/document-parser.test.ts`, PDFs built with `pdf-lib`.
 - `ingest_document` and `POST /upload` accept files from any valid token, including the free tier, and the Postgres search returns them to every user (source `Upload`, no link). The Pinecone index leaves them out.
 - Guides leave out treatment sections, but some passages still name common medicines, and phone numbers in them (999, 111, 911) are the source country's. Both need handling before patients see passages.
-- Automated tests cover the document parser, page text, chunking, guides, Pinecone client and content search; the rest is manual e2e scripts; no CI. `scripts/generate-owner-token.ts` exists only on this machine.
+- Automated tests cover the document parser, page text, chunking, guides, PubMed abstracts, Pinecone client and content search; the rest is manual e2e scripts; no CI. `scripts/generate-owner-token.ts` exists only on this machine.
 
 ## UNKNOWN / open questions
 

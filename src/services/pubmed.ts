@@ -1,3 +1,4 @@
+import { stripHtml } from '../lib/html-text.js';
 import { TtlCache } from '../lib/cache.js';
 
 const BASE = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
@@ -13,6 +14,30 @@ export interface PubMedArticle {
 
 // PubMed results are stable enough to cache for 10 minutes.
 const pubmedCache = new TtlCache<string, PubMedArticle[]>(10 * 60_000);
+
+/** Abstracts by PubMed id. Structured abstracts keep their labels, e.g. "RESULTS: ...". */
+export function parseAbstracts(xml: string): Map<string, string> {
+  const abstracts = new Map<string, string>();
+  for (const [article] of xml.matchAll(/<PubmedArticle>[\s\S]*?<\/PubmedArticle>/g)) {
+    const id = /<PMID[^>]*>(\d+)<\/PMID>/.exec(article)?.[1];
+    const abstract = /<Abstract>([\s\S]*?)<\/Abstract>/.exec(article)?.[1];
+    if (!id || !abstract) continue;
+    const parts = [...abstract.matchAll(/<AbstractText([^>]*)>([\s\S]*?)<\/AbstractText>/g)].map(([, attributes, text]) => {
+      const label = /Label="([^"]+)"/.exec(attributes)?.[1];
+      return label ? `${label}: ${stripHtml(text)}` : stripHtml(text);
+    });
+    abstracts.set(id, parts.join('\n'));
+  }
+  return abstracts;
+}
+
+async function fetchAbstracts(ids: string[], key: string): Promise<Map<string, string>> {
+  const res = await fetch(`${BASE}/efetch.fcgi?db=pubmed&id=${ids.join(',')}&retmode=xml${key}`, {
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`PubMed abstracts returned ${res.status}`);
+  return parseAbstracts(await res.text());
+}
 
 export async function searchPubMed(query: string, limit = 10): Promise<PubMedArticle[]> {
   const cacheKey = `${query.toLowerCase().trim()}:${limit}`;
@@ -34,10 +59,16 @@ export async function searchPubMed(query: string, limit = 10): Promise<PubMedArt
     return [];
   }
 
-  const summaryRes = await fetch(
-    `${BASE}/esummary.fcgi?db=pubmed&id=${ids.join(',')}&retmode=json${key}`,
-    { signal: AbortSignal.timeout(10_000) }
-  );
+  // A result without its abstract is still worth returning.
+  const [summaryRes, abstracts] = await Promise.all([
+    fetch(`${BASE}/esummary.fcgi?db=pubmed&id=${ids.join(',')}&retmode=json${key}`, {
+      signal: AbortSignal.timeout(10_000),
+    }),
+    fetchAbstracts(ids, key).catch((err: unknown) => {
+      console.error('[pubmed] abstracts failed:', err instanceof Error ? err.message : err);
+      return new Map<string, string>();
+    }),
+  ]);
   if (!summaryRes.ok) throw new Error(`PubMed summary returned ${summaryRes.status}`);
 
   const summaryJson = (await summaryRes.json()) as { result?: Record<string, any> };
@@ -50,7 +81,7 @@ export async function searchPubMed(query: string, limit = 10): Promise<PubMedArt
       return {
         external_id: id,
         title: a.title ?? 'Untitled',
-        summary: a.summary ?? null,
+        summary: abstracts.get(id) ?? null,
         url: `https://pubmed.ncbi.nlm.nih.gov/${id}/`,
         published_at: a.pubdate ? new Date(a.pubdate) : null,
         tags: Array.isArray(a.meshterms) ? a.meshterms.slice(0, 5) : [],
