@@ -261,6 +261,7 @@ npm start
 | `SHARED_SECRET` | Yes | 256-bit hex secret used to sign and verify HS256 MCP JWTs. Must match `SHARED_SECRET` in the NestJS backend |
 | `SERVER_SECRET` | Yes | Sent in the `x-server-secret` header to authorise the token revocation endpoint. Must match `SERVER_SECRET` in the NestJS backend |
 | `OWNER_TOKEN` | Yes | Long-lived owner JWT (tier=owner, 3650 days) for server-to-server ingestion calls. Generate via the admin settings page |
+| `PINECONE_API_KEY` | Optional | Turns on semantic search. Free plan is enough. Run `npm run index-content` once after setting it |
 | `PUBMED_API_KEY` | Recommended | NCBI API key. Without it, PubMed requests are rate-limited to 3/s. Get one free at [ncbi.nlm.nih.gov/account](https://www.ncbi.nlm.nih.gov/account/) |
 | `GOOGLE_MAPS_API_KEY` | Yes | Required for `find_specialists`. The key must have **Geocoding API** and **Places API** enabled in GCP Console |
 | `OPENFDA_API_KEY` | Optional | Raises OpenFDA rate limit from 240 to 1 000 req/min. Get one at [open.fda.gov/apis/authentication](https://open.fda.gov/apis/authentication/) |
@@ -484,7 +485,7 @@ Annotations: `readOnlyHint: false` · `destructiveHint: false`
 
 ### `search_health_content`
 
-Full-text search across stored articles using PostgreSQL `plainto_tsquery` with `ts_rank` relevance scoring. Optionally runs a live PubMed search in parallel.
+With `PINECONE_API_KEY` set, searches by meaning in Pinecone and returns the best passage of each article (WHO, CDC, NHS, ECDC, PAHO, Africa CDC; uploads and OpenFDA recalls are not indexed). Without the key, or if Pinecone fails, it uses Postgres full-text search over everything stored. Optionally runs a live PubMed search in parallel.
 
 Annotations: `readOnlyHint: true` · `openWorldHint: true`
 
@@ -1438,14 +1439,14 @@ npm run build    # tsc — zero errors expected
 
 ### WHO (World Health Organization)
 
-- **Feed:** `https://www.who.int/rss-feeds/news-english.xml`
+- **Feed:** `https://www.who.int/api/news/newsitems` (JSON; the old RSS address returns an error page)
 - **Auth:** None (public RSS)
 - **Rate limit:** No documented limit; capped at 20 items per ingestion
 - **Content:** Disease outbreaks, public health emergencies, policy announcements
 
 ### CDC (Centers for Disease Control and Prevention)
 
-- **Feed:** `https://tools.cdc.gov/api/v2/resources/media/316422.rss`
+- **Feed:** `https://tools.cdc.gov/api/v2/resources/media/132608.rss`
 - **Auth:** None (public RSS)
 - **Rate limit:** No documented limit; capped at 20 items per ingestion
 - **Content:** Health alerts, outbreak notifications, traveller advisories
@@ -1466,7 +1467,7 @@ npm run build    # tsc — zero errors expected
 
 ### ECDC (European Centre for Disease Prevention and Control)
 
-- **Feed:** `https://www.ecdc.europa.eu/en/rss.xml`
+- **Feed:** `https://www.ecdc.europa.eu/en/taxonomy/term/1307/feed`
 - **Auth:** None (public RSS)
 - **Rate limit:** No documented limit; capped at 20 items per ingestion
 - **Content:** European disease surveillance, outbreak reports, public health threats

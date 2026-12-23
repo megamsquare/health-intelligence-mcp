@@ -5,6 +5,8 @@ import {
   type HealthArticle,
 } from '../services/health-feeds.js';
 import { fetchFdaAlerts } from '../services/openfda.js';
+import { pineconeEnabled } from '../services/pinecone.js';
+import { indexArticles, type StoredArticle } from './index-articles.js';
 
 export type Source = 'WHO' | 'CDC' | 'NHS' | 'OpenFDA' | 'ECDC' | 'PAHO' | 'AfricaCDC';
 
@@ -51,9 +53,26 @@ export async function ingestHealthNews(
     return { ingested: 0, skipped: 0, errors };
   }
 
-  // Batch insert: single round trip instead of one query per article.
+  const inserted = await storeArticles(allArticles, { refresh: false });
+
+  if (pineconeEnabled()) {
+    try {
+      await indexArticles(inserted);
+    } catch (err) {
+      errors.push(`Search index: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  return { ingested: inserted.length, skipped: allArticles.length - inserted.length, errors };
+}
+
+/** Batch insert: a single round trip instead of one query per article. Returns the rows written. */
+export async function storeArticles(
+  articles: HealthArticle[],
+  { refresh }: { refresh: boolean }
+): Promise<StoredArticle[]> {
   const params: unknown[] = [];
-  const placeholders = allArticles
+  const placeholders = articles
     .map((a, i) => {
       const b = i * 7;
       params.push(a.source, a.external_id, a.title, a.summary, a.url, a.published_at, a.tags);
@@ -61,15 +80,16 @@ export async function ingestHealthNews(
     })
     .join(', ');
 
-  const result = await db.query(
+  const onConflict = refresh
+    ? 'DO UPDATE SET title = EXCLUDED.title, summary = EXCLUDED.summary, published_at = EXCLUDED.published_at'
+    : 'DO NOTHING';
+
+  const result = await db.query<StoredArticle>(
     `INSERT INTO health_articles (source, external_id, title, summary, url, published_at, tags)
      VALUES ${placeholders}
-     ON CONFLICT (source, external_id) DO NOTHING`,
+     ON CONFLICT (source, external_id) ${onConflict}
+     RETURNING source, title, summary, url, published_at, tags`,
     params
   );
-
-  const ingested = result.rowCount ?? 0;
-  const skipped = allArticles.length - ingested;
-
-  return { ingested, skipped, errors };
+  return result.rows;
 }

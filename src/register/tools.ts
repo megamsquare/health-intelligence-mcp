@@ -142,8 +142,9 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
     'search_health_content',
     {
       description:
-        'Full-text search across stored articles from WHO, CDC, NHS, OpenFDA, ECDC, PAHO, and Africa CDC, with optional live PubMed research search. ' +
-        'Returns stored articles ranked by relevance plus optional PubMed results. ' +
+        'Search health guides and news from WHO, CDC, NHS, ECDC, PAHO, and Africa CDC, with optional live PubMed research search. ' +
+        'Takes a plain question or keywords. Returns the best matching passage of each article with its source, title and url: cite these in every answer. ' +
+        'Phone numbers in a passage (999, 111, 911) belong to the country of its source, not necessarily the reader\'s. ' +
         'Call ingest_health_news first if stored results are empty. ' +
         'Does NOT diagnose conditions — use start_symptom_check for symptom assessment.',
       inputSchema: {

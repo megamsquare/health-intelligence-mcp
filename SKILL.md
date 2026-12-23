@@ -48,11 +48,11 @@ Uploads a medical document so its contents become searchable and usable as citat
 ---
 
 ### 3. `search_health_content`
-Full-text search across stored articles, ranked by relevance. Optionally runs a live PubMed search in parallel.
+With `PINECONE_API_KEY` set, searches by meaning in Pinecone and returns the best passage of each article (WHO, CDC, NHS, ECDC, PAHO, Africa CDC; uploads and OpenFDA recalls are not indexed). Without the key, or if Pinecone fails, it uses Postgres full-text search over everything stored. Optionally runs a live PubMed search in parallel.
 
 | Parameter | Type | Default | Notes |
 |---|---|---|---|
-| `query` | `string` | — | Keywords or medical terms |
+| `query` | `string` | — | A plain question or keywords |
 | `limit` | `integer` | `10` | Max results per source. Range: 1–20 |
 | `include_pubmed` | `boolean` | `true` | Adds ~1–2 s but returns peer-reviewed research |
 
@@ -182,7 +182,7 @@ Read these resources to give Claude richer context before responding, especially
 
 ```
 1. ingest_health_news(sources=["OpenFDA"])
-2. search_health_content(query="<drug name> recall", include_pubmed=false)
+2. search_health_content(query="<drug name> recall", include_pubmed=false)   # Postgres search only; recalls are not in the Pinecone index
 3. Present results with source and date. Note if no recalls found.
 ```
 
@@ -204,7 +204,7 @@ Read these resources to give Claude richer context before responding, especially
 ```
 1. Receive file from user (read as base64)
 2. ingest_document(content_base64, filename, mime_type)
-3. If status="ingested" → confirm upload, then search_health_content to verify it appears
+3. If status="ingested" → confirm upload, then search_health_content to verify it appears (Postgres search only; uploads are not in the Pinecone index)
 4. If status="duplicate" → tell user the file was already uploaded
 ```
 

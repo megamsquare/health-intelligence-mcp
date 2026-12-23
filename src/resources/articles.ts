@@ -13,7 +13,7 @@ export interface RecentArticle {
 
 export async function fetchRecentArticles(): Promise<RecentArticle[]> {
   const result = await db.query<RecentArticle>(
-    `SELECT id, source, title, summary, url,
+    `SELECT id, source, title, LEFT(summary, 500) AS summary, url,
             published_at, ingested_at, tags
      FROM health_articles
      ORDER BY ingested_at DESC

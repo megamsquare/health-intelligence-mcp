@@ -1,5 +1,6 @@
 import { db } from '../db/client.js';
 import { searchPubMed, type PubMedArticle } from '../services/pubmed.js';
+import { pineconeEnabled, searchPassages, type PassageMatch } from '../services/pinecone.js';
 import { TtlCache } from '../lib/cache.js';
 
 interface SearchResult {
@@ -12,10 +13,47 @@ interface SearchResult {
 // Cache results for 5 minutes — health headlines don't change that fast.
 const cache = new TtlCache<string, SearchResult>(5 * 60_000);
 
-async function dbSearch(query: string, limit: number) {
+// Guides and uploads store their full text in summary; a search result needs an extract.
+const MAX_SUMMARY_CHARS = 1500;
+
+// Several passages of one article can match, so more are fetched than articles are returned.
+const PASSAGES_PER_ARTICLE = 4;
+
+/** One result per article, carrying the passage that matched best. Matches arrive best first. */
+function bestPassagePerArticle(matches: PassageMatch[], limit: number) {
+  const best = new Map<string, PassageMatch>();
+  for (const match of matches) if (!best.has(match.url)) best.set(match.url, match);
+
+  return [...best.values()].slice(0, limit).map(m => ({
+    source: m.source,
+    title: m.title,
+    summary: m.chunk_text,
+    url: m.url,
+    published_at: m.published_at ?? null,
+    tags: m.tags,
+    rank: m._score,
+  }));
+}
+
+export async function semanticSearch(query: string, limit: number) {
+  return bestPassagePerArticle(await searchPassages(query, limit * PASSAGES_PER_ARTICLE), limit);
+}
+
+async function searchStored(query: string, limit: number): Promise<Record<string, unknown>[]> {
+  if (pineconeEnabled()) {
+    try {
+      return await semanticSearch(query, limit);
+    } catch (err) {
+      console.error('[search] Pinecone failed, using Postgres:', err instanceof Error ? err.message : err);
+    }
+  }
+  return dbSearch(query, limit);
+}
+
+export async function dbSearch(query: string, limit: number) {
   // Primary: FTS against the stored search_vector column (computed once at insert).
   let result = await db.query(
-    `SELECT source, title, summary, url, published_at, tags,
+    `SELECT source, title, LEFT(summary, ${MAX_SUMMARY_CHARS}) AS summary, url, published_at, tags,
             ts_rank(search_vector, plainto_tsquery('english', $1)) AS rank
      FROM health_articles
      WHERE search_vector @@ plainto_tsquery('english', $1)
@@ -28,7 +66,7 @@ async function dbSearch(query: string, limit: number) {
   if (result.rows.length === 0) {
     const pattern = `%${query.replace(/[%_\\]/g, '\\$&')}%`;
     result = await db.query(
-      `SELECT source, title, summary, url, published_at, tags, 0 AS rank
+      `SELECT source, title, LEFT(summary, ${MAX_SUMMARY_CHARS}) AS summary, url, published_at, tags, 0 AS rank
        FROM health_articles
        WHERE title ILIKE $1 OR summary ILIKE $1
        ORDER BY published_at DESC NULLS LAST
@@ -53,7 +91,7 @@ export async function searchHealthContent(
 
   // Run DB and PubMed in parallel when both are needed.
   const [rows, pubmedArticles] = await Promise.all([
-    dbSearch(query, cappedLimit),
+    searchStored(query, cappedLimit),
     includePubMed
       ? searchPubMed(query, Math.min(limit, 10)).catch(() => [] as Awaited<ReturnType<typeof searchPubMed>>)
       : Promise.resolve([] as Awaited<ReturnType<typeof searchPubMed>>),

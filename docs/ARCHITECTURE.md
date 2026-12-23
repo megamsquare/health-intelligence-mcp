@@ -147,12 +147,14 @@ ownership column backing all of the above. Pre-existing rows have `user_id = NUL
 
 ## 6. Data model
 
-Postgres is the single source of truth (`src/db/schema.sql`); this repo is the sole reader/writer
+Postgres is the source of truth (`src/db/schema.sql`). Pinecone (index `health-content`, namespace
+`articles`) holds only a search copy of `health_articles`, one document per passage with its source,
+title and link, and can be rebuilt with `npm run index-content`. This repo is the sole reader/writer
 of every table below.
 
 | Table | Rows represent | Notable |
 |---|---|---|
-| `health_articles` | Ingested news/alert/uploaded-doc items | `source` CHECK-constrained; generated `search_vector` TSVECTOR + GIN index; unique `(source, external_id)` |
+| `health_articles` | Ingested news/alert/guide/uploaded-doc items (guides and uploads keep their full text in `summary`) | `source` CHECK-constrained; generated `search_vector` TSVECTOR + GIN index; unique `(source, external_id)` |
 | `symptom_sessions` | One symptom-check session | `user_id` added by migration 0001; pre-migration rows are `NULL` (unowned) |
 | `plan_tiers` | Admin-defined quota tiers | Seeded with a permanent `free` tier |
 | `api_keys` | Issued API keys (hashed) | Only `key_prefix` ever shown again after creation |
