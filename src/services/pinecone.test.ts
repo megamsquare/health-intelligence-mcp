@@ -15,10 +15,15 @@ describe('pinecone', () => {
     vi.resetModules();
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
+    vi.stubEnv('PINECONE_API_KEY', 'test');
     pinecone = await import('./pinecone.js');
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
 
+  const operations = () => fetchMock.mock.calls.map(c => String(c[0]).split('/').pop());
   const bodyOf = (call: number) => JSON.parse(String(fetchMock.mock.calls[call][1]?.body));
 
   it('looks the host up once and sends at most 96 passages per request', async () => {
@@ -34,11 +39,24 @@ describe('pinecone', () => {
     expect(bodyOf(2).documents).toHaveLength(4);
   });
 
-  it('searches by meaning on the passage text', async () => {
-    const match = { ...passage(0), _score: 0.8 };
+  it('searches by meaning and keywords in one fused request', async () => {
+    const match = { ...passage(0), _score: 0.03, _clauses: [{ rank: 1, score: 0.8 }, null] };
     fetchMock.mockResolvedValueOnce(json({ host: 'h.io' })).mockResolvedValueOnce(json({ matches: [match] }));
     expect(await pinecone.searchPassages('fever', 5)).toEqual([match]);
-    expect(bodyOf(1)).toMatchObject({ top_k: 5, score_by: [{ type: 'embed', fields: ['chunk_text'], query: 'fever' }] });
+    expect(bodyOf(1)).toMatchObject({
+      top_k: 5,
+      score_by: [
+        { type: 'embed', fields: ['chunk_text'], query: 'fever' },
+        { type: 'text', fields: ['chunk_text'], query: 'fever' },
+      ],
+      fusion: { type: 'rrf', include_scores: true },
+    });
+  });
+
+  it('reports which passages are already stored', async () => {
+    fetchMock.mockResolvedValueOnce(json({ host: 'h.io' })).mockResolvedValueOnce(json({ documents: { 'a#0': passage(0) } }));
+    expect(await pinecone.existingPassageIds(['a#0', 'b#0'])).toEqual(new Set(['a#0']));
+    expect(operations()).toEqual(['health-content', 'fetch']);
   });
 
   it('creates the index when it is missing', async () => {

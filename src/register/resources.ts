@@ -9,15 +9,15 @@ export interface RegisterResourcesContext {
 }
 
 export function registerResources(server: McpServer, ctx: RegisterResourcesContext): void {
-  // health://articles/recent — last 50 ingested articles
+  // health://articles/recent — latest 50 articles
   server.registerResource(
     'articles-recent',
     'health://articles/recent',
     {
       title: 'Recent Health Articles',
       description:
-        'The 50 most recently ingested articles from WHO, CDC, NHS, OpenFDA, ECDC, PAHO, Africa CDC, and doctor-uploaded documents. ' +
-        'Source field is one of: WHO | CDC | NHS | OpenFDA | ECDC | PAHO | AfricaCDC | Upload.',
+        'The 50 latest articles of the past 90 days from WHO, CDC, NHS, ECDC, PAHO, and Africa CDC. ' +
+        'Source field is one of: WHO | CDC | NHS | ECDC | PAHO | AfricaCDC.',
       mimeType: 'application/json',
     },
     async (_uri) => {

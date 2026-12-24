@@ -1,9 +1,14 @@
-// Pinecone Documents API over REST. Pinecone embeds both the stored passages and
-// the queries (integrated embedding), so no vectors are handled here.
+// The health content store: Pinecone's Documents API over REST. Pinecone embeds both the
+// stored passages and the queries (integrated embedding), so no vectors are handled here.
+if (!process.env.PINECONE_API_KEY) throw new Error('PINECONE_API_KEY environment variable is required');
+const apiKey: string = process.env.PINECONE_API_KEY;
+
 const API_VERSION = '2026-10';
 const INDEX_NAME = 'health-content';
 const NAMESPACE = 'articles';
+const EMBEDDING_MODEL = 'llama-text-embed-v2';
 const EMBEDDED_UPSERT_LIMIT = 96;
+const FETCH_LIMIT = 1000;
 
 export interface PassageDocument {
   _id: string;
@@ -13,20 +18,27 @@ export interface PassageDocument {
   title: string;
   url: string;
   published_at?: string;
+  /** The same date as a number, because Pinecone's range filters only take numbers. */
+  published_ms?: number;
   tags: string[];
 }
 
-export type PassageMatch = PassageDocument & { _score: number };
-
-export function pineconeEnabled(): boolean {
-  return Boolean(process.env.PINECONE_API_KEY);
+interface ClauseScore {
+  rank: number;
+  score: number;
 }
+
+export type PassageMatch = PassageDocument & {
+  _score: number;
+  /** How the meaning ranking and the keyword ranking each placed this passage; null when one didn't find it. */
+  _clauses: [meaning: ClauseScore | null, keywords: ClauseScore | null];
+};
 
 async function request(url: string, body?: unknown): Promise<Response> {
   return fetch(url, {
     method: body ? 'POST' : 'GET',
     headers: {
-      'Api-Key': process.env.PINECONE_API_KEY ?? '',
+      'Api-Key': apiKey,
       'Content-Type': 'application/json',
       'X-Pinecone-Api-Version': API_VERSION,
     },
@@ -42,7 +54,7 @@ async function assertOk(res: Response, action: string): Promise<Response> {
 
 let host: string | undefined;
 
-async function documentsUrl(operation: 'upsert' | 'search' | 'delete'): Promise<string> {
+async function documentsUrl(operation: 'upsert' | 'search' | 'delete' | 'fetch'): Promise<string> {
   if (!host) {
     const res = await assertOk(await request(`https://api.pinecone.io/indexes/${INDEX_NAME}`), 'describe index');
     host = ((await res.json()) as { host: string }).host;
@@ -59,7 +71,15 @@ export async function ensureIndex(): Promise<void> {
     await assertOk(
       await request('https://api.pinecone.io/indexes', {
         name: INDEX_NAME,
-        schema: { fields: { chunk_text: { type: 'string', embed: { model: 'llama-text-embed-v2' } } } },
+        schema: {
+          fields: {
+            chunk_text: {
+              type: 'string',
+              embed: { model: EMBEDDING_MODEL },
+              full_text_search: { language: 'en', stemming: true, stop_words: true },
+            },
+          },
+        },
         deployment: { deployment_type: 'managed', cloud: 'aws', region: 'us-east-1' },
       }),
       'create index'
@@ -89,11 +109,30 @@ export async function deletePassagesFrom(articleUrl: string, chunkNumber: number
   await assertOk(await request(await documentsUrl('delete'), { filter }), 'delete');
 }
 
+async function fetchPassages(selection: { ids: string[] } | { filter: object; limit: number }): Promise<PassageDocument[]> {
+  const res = await assertOk(await request(await documentsUrl('fetch'), selection), 'fetch');
+  return Object.values(((await res.json()) as { documents: Record<string, PassageDocument> }).documents);
+}
+
+export async function existingPassageIds(ids: string[]): Promise<Set<string>> {
+  return new Set((await fetchPassages({ ids })).map(p => p._id));
+}
+
+/** The opening passage of every article published since the given time. */
+export async function openingPassagesSince(since: number): Promise<PassageDocument[]> {
+  return fetchPassages({ filter: { chunk_number: { $eq: 0 }, published_ms: { $gte: since } }, limit: FETCH_LIMIT });
+}
+
+/** Ranks passages by meaning and by keywords in one request, and lets Pinecone fuse the two rankings. */
 export async function searchPassages(query: string, topK: number): Promise<PassageMatch[]> {
   const res = await assertOk(
     await request(await documentsUrl('search'), {
       top_k: topK,
-      score_by: [{ type: 'embed', fields: ['chunk_text'], query }],
+      score_by: [
+        { type: 'embed', fields: ['chunk_text'], query },
+        { type: 'text', fields: ['chunk_text'], query },
+      ],
+      fusion: { type: 'rrf', include_scores: true },
       include_fields: ['*'],
     }),
     'search'

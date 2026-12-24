@@ -1,6 +1,6 @@
 # Health Intelligence MCP
 
-A remote [Model Context Protocol](https://modelcontextprotocol.io) server that gives any MCP-compatible AI assistant structured access to verified health intelligence — ingesting news from WHO, CDC, NHS, OpenFDA, ECDC, PAHO, and Africa CDC; running a guided multi-step symptom checker backed by PostgreSQL; locating nearby specialists via Google Maps; and generating structured PDF medical reports.
+A remote [Model Context Protocol](https://modelcontextprotocol.io) server that gives any MCP-compatible AI assistant structured access to verified health intelligence — ingesting news from WHO, CDC, NHS, ECDC, PAHO, and Africa CDC; running a guided multi-step symptom checker backed by PostgreSQL; locating nearby specialists via Google Maps; and generating structured PDF medical reports.
 
 **Live endpoint:** `https://health-intelligence-mcp.onrender.com/mcp`
 
@@ -32,7 +32,7 @@ A remote [Model Context Protocol](https://modelcontextprotocol.io) server that g
 
 ## Features
 
-- **Health news ingestion** — fetch and deduplicate articles from WHO, CDC, NHS, OpenFDA, ECDC, PAHO, and Africa CDC into PostgreSQL with a full-text search index
+- **Health news ingestion** — fetch and deduplicate articles from WHO, CDC, NHS, ECDC, PAHO, and Africa CDC into Pinecone, searchable by meaning and keywords
 - **Document ingestion** — upload any medical PDF, DOCX, TXT, Markdown, CSV, or JSON file; SHA-256 deduplicated and indexed for FTS and symptom assessment enrichment
 - **Research search** — PostgreSQL FTS ranked by relevance, with optional live PubMed search
 - **Multi-step symptom checker** — 6-step clinical history flow (primary symptom → duration → severity → associated symptoms → medical history → emergency flags) with persistent session state in PostgreSQL
@@ -56,7 +56,7 @@ A remote [Model Context Protocol](https://modelcontextprotocol.io) server that g
 | Schema validation | Zod |
 | Database | PostgreSQL 16 (Neon serverless in production) |
 | PDF generation | `pdf-lib` (pure Node — no headless browser) |
-| Health data | WHO RSS, CDC RSS, NHS RSS, OpenFDA API, ECDC RSS, PAHO RSS, Africa CDC RSS, PubMed E-utilities |
+| Health data | WHO RSS, CDC RSS, NHS RSS, ECDC RSS, PAHO RSS, Africa CDC RSS, PubMed E-utilities |
 | Mapping | Google Maps Geocoding API + Places API |
 | Hosting | Render (web service) |
 | CI/CD | GitHub → Render auto-deploy on push to `main` |
@@ -88,7 +88,6 @@ graph TD
         ECDC["ECDC RSS"]
         PAHO["PAHO RSS"]
         ACDC["Africa CDC RSS"]
-        OFDA["OpenFDA API"]
         PM["PubMed E-utilities"]
         MAPS["Google Maps API"]
     end
@@ -108,7 +107,6 @@ graph TD
     MCP --> ECDC
     MCP --> PAHO
     MCP --> ACDC
-    MCP --> OFDA
     MCP --> PM
     MCP --> MAPS
 ```
@@ -135,7 +133,6 @@ API keys required (see [Environment Variables](#environment-variables)):
 
 - **Google Maps** — Geocoding API + Places API enabled in the same GCP project
 - **PubMed** — free NCBI account; raises rate limit from 3 → 10 req/s
-- **OpenFDA** — optional; raises rate limit from 240 → 1 000 req/min
 
 ---
 
@@ -156,7 +153,7 @@ cp .env.example .env
 ```ini
 PUBMED_API_KEY=your_key
 GOOGLE_MAPS_API_KEY=your_key
-OPENFDA_API_KEY=your_key          # optional
+PINECONE_API_KEY=your_key
 ```
 
 `DATABASE_URL` is not needed when using Docker Compose — the app container reads it from the `docker-compose.yml` environment block directly.
@@ -261,10 +258,9 @@ npm start
 | `SHARED_SECRET` | Yes | 256-bit hex secret used to sign and verify HS256 MCP JWTs. Must match `SHARED_SECRET` in the NestJS backend |
 | `SERVER_SECRET` | Yes | Sent in the `x-server-secret` header to authorise the token revocation endpoint. Must match `SERVER_SECRET` in the NestJS backend |
 | `OWNER_TOKEN` | Yes | Long-lived owner JWT (tier=owner, 3650 days) for server-to-server ingestion calls. Generate via the admin settings page |
-| `PINECONE_API_KEY` | Optional | Turns on semantic search. Free plan is enough. Run `npm run index-content` once after setting it |
+| `PINECONE_API_KEY` | Yes | Stores and searches the health content. The free plan is enough. Run `npm run index-content` once after setting it |
 | `PUBMED_API_KEY` | Recommended | NCBI API key. Without it, PubMed requests are rate-limited to 3/s. Get one free at [ncbi.nlm.nih.gov/account](https://www.ncbi.nlm.nih.gov/account/) |
 | `GOOGLE_MAPS_API_KEY` | Yes | Required for `find_specialists`. The key must have **Geocoding API** and **Places API** enabled in GCP Console |
-| `OPENFDA_API_KEY` | Optional | Raises OpenFDA rate limit from 240 to 1 000 req/min. Get one at [open.fda.gov/apis/authentication](https://open.fda.gov/apis/authentication/) |
 | `TEAM_ALLOWLIST` | No (fails closed) | Comma-separated JWT `sub`/email values allowed to use `start_symptom_check`, `answer_symptom_question`, `generate_medical_report`, the session/condition-detail resources, and `pre-appointment-prep`'s session lookup. Unset or empty refuses everyone, including the team |
 | `USE_REDIS` | No | Set to `true` to enable Redis-backed rate limiting. Defaults to `false` (in-memory) |
 | `PORT` | No | HTTP port. Defaults to `3000`. Render injects this automatically |
@@ -283,7 +279,7 @@ Run once against your PostgreSQL database before first use (`src/db/schema.sql`)
 ```sql
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
--- Stores ingested articles from WHO, CDC, NHS, OpenFDA, ECDC, PAHO, AfricaCDC, PubMed, and uploaded documents
+-- Uploaded documents. News and guides live in Pinecone; rows from before that move are no longer read
 CREATE TABLE IF NOT EXISTS health_articles (
   id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   source        TEXT        NOT NULL CHECK (source IN ('WHO','CDC','NHS','OpenFDA','ECDC','PAHO','AfricaCDC','PubMed','Upload')),
@@ -329,6 +325,8 @@ CREATE INDEX IF NOT EXISTS symptom_sessions_active
 ```
 
 ### `health_articles`
+
+Holds uploaded documents. Health news and guides live in Pinecone, so rows of other sources from before that move are no longer read.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -440,7 +438,7 @@ Annotations: `readOnlyHint: false` · `destructiveHint: false` · `openWorldHint
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `sources` | `string[]` | `["WHO","CDC","NHS","OpenFDA","ECDC","PAHO","AfricaCDC"]` | Which sources to fetch. Valid values: `WHO`, `CDC`, `NHS`, `OpenFDA`, `ECDC`, `PAHO`, `AfricaCDC` |
+| `sources` | `string[]` | `["WHO","CDC","NHS","ECDC","PAHO","AfricaCDC"]` | Which sources to fetch. Valid values: `WHO`, `CDC`, `NHS`, `ECDC`, `PAHO`, `AfricaCDC` |
 
 #### Example response
 
@@ -485,7 +483,7 @@ Annotations: `readOnlyHint: false` · `destructiveHint: false`
 
 ### `search_health_content`
 
-With `PINECONE_API_KEY` set, searches by meaning in Pinecone and returns the best passage of each article (WHO, CDC, NHS, ECDC, PAHO, Africa CDC; uploads and OpenFDA recalls are not indexed). Without the key, or if Pinecone fails, it uses Postgres full-text search over everything stored. Optionally runs a live PubMed search in parallel.
+Searches the health guides and news in Pinecone two ways at once, by meaning and by keywords, and returns the best passage of each article with its source, title and link. Returns nothing when no passage is close enough to the question. Optionally runs a live PubMed search in parallel.
 
 Annotations: `readOnlyHint: true` · `openWorldHint: true`
 
@@ -733,7 +731,7 @@ Returns an empty array if no sessions have been completed yet.
 Detail for a single condition identified by its exact name from `health://conditions/list`. Returns two things:
 
 - **`sessions`** — every completed symptom session that listed this condition in its assessment, with urgency level, primary symptom, and the condition notes
-- **`related_articles`** — up to 5 articles from `health_articles` matched by full-text search on the condition name
+- **`related_articles`** — up to 5 articles matched by content search on the condition name
 
 URI-encode the condition name: spaces → `%20`, parentheses → `%28` / `%29`.
 
@@ -1105,7 +1103,7 @@ Fetches and stores articles from health authority feeds. Safe to call repeatedly
 
 | Field | Value to enter |
 | --- | --- |
-| `sources` | `["WHO", "CDC", "NHS", "OpenFDA", "ECDC", "PAHO", "AfricaCDC"]` |
+| `sources` | `["WHO", "CDC", "NHS", "ECDC", "PAHO", "AfricaCDC"]` |
 
 Expected response:
 
@@ -1113,13 +1111,13 @@ Expected response:
 { "ingested": 23, "skipped_duplicates": 17 }
 ```
 
-Run this first — it populates the database so `search_health_content` returns results.
+Run `npm run index-content` first: it creates the Pinecone index and loads the guides and news, so `search_health_content` returns results.
 
 ---
 
 #### `search_health_content`
 
-Searches stored articles by keyword. Optionally queries PubMed live.
+Searches stored articles by meaning and keywords. Optionally queries PubMed live.
 
 | Field | Value to enter |
 | --- | --- |
@@ -1357,7 +1355,6 @@ Under **Environment**, add these variables:
 | `OWNER_TOKEN` | Long-lived owner JWT from the admin settings page |
 | `PUBMED_API_KEY` | Your NCBI API key |
 | `GOOGLE_MAPS_API_KEY` | Your Google Maps API key |
-| `OPENFDA_API_KEY` | Your OpenFDA API key (optional) |
 
 Click **Deploy**. `NODE_ENV=production` is set automatically by `render.yaml`.
 
@@ -1457,13 +1454,6 @@ npm run build    # tsc — zero errors expected
 - **Auth:** None (public RSS)
 - **Rate limit:** No documented limit; capped at 20 items per ingestion
 - **Content:** UK health news, condition guidance, public health campaigns
-
-### OpenFDA
-
-- **Endpoint:** `https://api.fda.gov/drug/enforcement.json`
-- **Auth:** API key optional; raises rate limit from 240 to 1 000 req/min
-- **Docs:** [open.fda.gov/apis](https://open.fda.gov/apis/)
-- **Content:** Drug enforcement actions, recalls, safety alerts
 
 ### ECDC (European Centre for Disease Prevention and Control)
 

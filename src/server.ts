@@ -17,7 +17,7 @@ export function createServer(ctx: RegisterToolsContext): McpServer {
     { name: 'health-intelligence', version: '0.1.0' },
     {
       instructions:
-        'Use ingest_health_news to populate the article database (7 sources: WHO, CDC, NHS, OpenFDA, ECDC, PAHO, AfricaCDC), then search_health_content to find articles. ' +
+        'Use ingest_health_news to populate the article database (6 sources: WHO, CDC, NHS, ECDC, PAHO, AfricaCDC), then search_health_content to find articles. ' +
         'For symptom checking: ALWAYS ask the patient for their country first, then call start_symptom_check with the country param, then call answer_symptom_question for each step until done:true is returned. ' +
         'The completed assessment includes ICD-11 codes and citations from clinical bodies for each condition. ' +
         'generate_medical_report requires a completed symptom session (done:true) — it returns a download URL for a PDF that includes ICD codes and source citations. ' +

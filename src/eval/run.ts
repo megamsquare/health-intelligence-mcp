@@ -1,43 +1,49 @@
-// Asks every question in questions.ts of the Postgres search and, when PINECONE_API_KEY
-// is set, the Pinecone search, and prints how often the right page comes back.
-import { db } from '../db/client.js';
-import { pineconeEnabled } from '../services/pinecone.js';
-import { dbSearch, semanticSearch } from '../tools/search-health-content.js';
+// Asks every question in questions.ts and prints how often the right page comes back:
+// by meaning alone, by keywords alone, both combined, and combined with the similarity cut-off.
+import { searchPassages, type PassageMatch } from '../services/pinecone.js';
+import { bestPassagePerArticle, isCloseEnough } from '../tools/search-health-content.js';
 import { QUESTIONS } from './questions.js';
 
 const TOP = 5;
+const MEANING = 0;
+const KEYWORDS = 1;
 
-interface Hit {
-  url?: string | null;
-  rank?: number;
-}
+const byClause = (clause: typeof MEANING | typeof KEYWORDS) => (matches: PassageMatch[]) =>
+  matches
+    .filter(m => m._clauses[clause])
+    .sort((a, b) => a._clauses[clause]!.rank - b._clauses[clause]!.rank);
 
-async function evaluate(name: string, search: (query: string, limit: number) => Promise<Hit[]>): Promise<void> {
-  const rows = await Promise.all(
-    QUESTIONS.map(async ({ question, answeredBy }) => {
-      const hits = await search(question, TOP);
-      const position = answeredBy ? hits.findIndex(h => h.url && answeredBy.test(h.url)) + 1 : 0;
-      return { question, answerable: Boolean(answeredBy), position, topScore: hits[0]?.rank, hits };
-    })
+const RANKINGS: Record<string, (matches: PassageMatch[]) => PassageMatch[]> = {
+  'Meaning only': byClause(MEANING),
+  'Keywords only': byClause(KEYWORDS),
+  Combined: matches => matches,
+  'Combined with cut-off (live)': matches => matches.filter(isCloseEnough),
+};
+
+const answers = await Promise.all(
+  // Deep enough to recover the top results of each ranking on its own.
+  QUESTIONS.map(async q => ({ ...q, matches: await searchPassages(q.question, 200) }))
+);
+const answerable = answers.filter(a => a.answeredBy);
+const unanswerable = answers.filter(a => !a.answeredBy);
+
+for (const [name, rank] of Object.entries(RANKINGS)) {
+  const positions = answerable.map(
+    a => bestPassagePerArticle(rank([...a.matches]), TOP).findIndex(hit => a.answeredBy!.test(hit.url)) + 1
   );
-
-  const answerable = rows.filter(r => r.answerable);
-  const unanswerable = rows.filter(r => !r.answerable);
-  const found = (within: number) => answerable.filter(r => r.position > 0 && r.position <= within).length;
-  const reciprocalRank = answerable.reduce((sum, r) => sum + (r.position ? 1 / r.position : 0), 0) / answerable.length;
+  const first = positions.filter(p => p === 1).length;
+  const found = positions.filter(p => p > 0).length;
+  const wrong = unanswerable.filter(a => rank([...a.matches]).length > 0).length;
 
   console.log(`\n${name}`);
-  console.log(`  right page first:          ${found(1)}/${answerable.length}`);
-  console.log(`  right page in top ${TOP}:       ${found(TOP)}/${answerable.length}`);
-  console.log(`  mean reciprocal rank:      ${reciprocalRank.toFixed(2)}`);
-  console.log(`  no result at all:          ${answerable.filter(r => r.hits.length === 0).length}/${answerable.length}`);
-  console.log(`  answered when it shouldn't: ${unanswerable.filter(r => r.hits.length > 0).length}/${unanswerable.length}`);
-  for (const r of rows) {
-    const outcome = r.answerable ? (r.position ? `#${r.position}` : 'miss') : r.hits.length ? 'WRONG' : 'none, ok';
-    console.log(`    ${outcome.padEnd(9)} ${(r.topScore ?? 0).toFixed(3)}  ${r.question}`);
-  }
+  console.log(`  right page first ${first}/${answerable.length}, in top ${TOP} ${found}/${answerable.length}, answered when it shouldn't ${wrong}/${unanswerable.length}`);
+  answerable.forEach((a, i) => {
+    if (positions[i] !== 1) console.log(`    ${positions[i] ? `#${positions[i]}` : 'miss'}  ${a.question}`);
+  });
 }
 
-await evaluate('Postgres full-text search', dbSearch);
-if (pineconeEnabled()) await evaluate('Pinecone semantic search', semanticSearch);
-await db.end();
+const closest = (matches: PassageMatch[]) => Math.max(0, ...matches.map(m => m._clauses[MEANING]?.score ?? 0)).toFixed(3);
+console.log('\nClosest similarity per question, to set MIN_SIMILARITY');
+for (const a of [...answerable, ...unanswerable]) {
+  console.log(`  ${closest(a.matches)}  ${a.answeredBy ? '' : '(no answer) '}${a.question}`);
+}

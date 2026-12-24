@@ -3,8 +3,8 @@
 ## What this repo is
 
 A remote MCP server, **"Health Intelligence MCP,"** over Streamable HTTP at `/mcp`. Gives an
-LLM client seven tools: health-news ingestion (WHO/CDC/UKHSA/OpenFDA/ECDC/PAHO/Africa CDC),
-semantic (Pinecone) or full-text (Postgres) search + PubMed, a rule-based region-aware symptom checker (malaria/dengue/typhoid +
+LLM client seven tools: health-news ingestion (WHO/CDC/UKHSA/ECDC/PAHO/Africa CDC),
+Pinecone search by meaning and keywords + PubMed, a rule-based region-aware symptom checker (malaria/dengue/typhoid +
 ICD-11), nearby-specialist lookup, doctor-document ingestion, and PDF medical-report generation.
 Also runs its own JWT/billing layer (API keys, orgs, plan tiers, usage logging).
 
@@ -34,7 +34,7 @@ TypeScript `strict: true`, ES2022/NodeNext, Node 20 (Dockerfile `node:20-alpine`
 | Build | `npm run build` |
 | Start | `npm start` |
 | Migrate (standalone) | `npm run migrate` (also runs automatically at server startup) |
-| Fill the guides and rebuild the Pinecone index | `npm run index-content` (needs `PINECONE_API_KEY`; writes to `DATABASE_URL`) |
+| Create the Pinecone index, refresh the guides, add the latest news | `npm run index-content` |
 | Score the search on fixed questions | `npm run eval-search` |
 | e2e: allowlist + disabled tools | `node --env-file=.env e2e-disabled-tools.mjs [base-url]` |
 | e2e: fail-closed allowlist (no server) | `node --import=tsx/esm test-team-allowlist.mjs` |
@@ -51,11 +51,11 @@ Unit tests: `npm test` (Vitest 4.1.10, `src/**/*.test.ts`, excluded from the bui
 - `src/middleware/` — JWT verify, revocation, quotas. See **[src/middleware/CLAUDE.md](src/middleware/CLAUDE.md)**.
 - `src/lib/team-allowlist.ts` — fail-closed gate (`TEAM_ALLOWLIST`) for the symptom/report surface. `src/cache/index.ts` — in-memory `AppCache`; `USE_REDIS` is a documented TODO, unimplemented.
 - `src/tools/` — tool implementations (ingest-health-news, ingest-document, search-health-content, symptom-checker, generate-report).
-- `src/tools/index-articles.ts` — turns stored articles into cited passages for Pinecone; `src/index-content.ts` is the rebuild command, `src/eval/` the search scoring.
+- `src/tools/store-articles.ts` — splits articles into cited passages and stores them in Pinecone; `src/index-content.ts` is the fill command, `src/eval/` the search scoring.
 - `src/lib/html-text.ts`, `src/lib/chunk-text.ts` — page text and passage splitting.
 - `src/symptom/` — triage rule engine. See **[src/symptom/CLAUDE.md](src/symptom/CLAUDE.md)**.
 - `src/pdf/` — report rendering + endpoint. See **[src/pdf/CLAUDE.md](src/pdf/CLAUDE.md)**.
-- `src/services/` — external clients (health-feeds, health-guides, pinecone, openfda, pubmed, google-maps, icd11, document-parser).
+- `src/services/` — external clients (health-feeds, health-guides, pinecone, pubmed, google-maps, icd11, document-parser).
 - `src/db/` — `client.ts`, `schema.sql`, `run-migrations.ts`, `migrate.ts`. `migrations/` — forward-only SQL, applied in filename order at startup.
 - `src/register/` — wires tools/resources/prompts; `tools.ts` has the `gateTool()` allowlist wrapper. `src/resources/`, `src/prompts/` — MCP resource handlers and prompt builders.
 - `scripts/generate-owner-token.ts` — generates the owner JWT; untracked/gitignored, stays that way.
@@ -65,8 +65,9 @@ Unit tests: `npm test` (Vitest 4.1.10, `src/**/*.test.ts`, excluded from the bui
 
 - Tool/resource/prompt call: `server.ts` → `routes/app-routes.ts` (`/mcp`) → `authMiddleware` →
   per-request `McpServer` → `register/*.ts` → `tools|resources|prompts/*`.
-- Content search: `tools/search-health-content.ts` → `services/pinecone.ts` when `PINECONE_API_KEY` is set, falling back to
-  Postgres on any error. Only WHO, CDC, NHS, ECDC, PAHO and Africa CDC items with a link are indexed; uploads and OpenFDA are not.
+- Content search: `tools/search-health-content.ts` → `services/pinecone.ts`: one request ranks by
+  meaning and by keywords and fuses the two; `MIN_SIMILARITY` drops passages too far from the question.
+- Content storage: `tools/ingest-health-news.ts` → `tools/store-articles.ts` → Pinecone. Nothing without a link is stored.
 - Symptom check: `tools/symptom-checker.ts` → `symptom/questions.ts` + `assessment.ts` →
   enrichment via `services/icd11.ts` + `search-health-content.ts` → `symptom_sessions`.
 - PDF report: `tools/generate-report.ts` → `pdf/report-generator.ts`; served by
@@ -80,7 +81,7 @@ Unit tests: `npm test` (Vitest 4.1.10, `src/**/*.test.ts`, excluded from the bui
 `symptom_sessions` (now has `user_id`), `plan_tiers`, `api_keys`, `organizations`,
 `org_members`, `subscriptions`, `usage_log`, `schema_migrations`.
 
-**Only read:** WHO/UKHSA/ECDC/PAHO/Africa CDC feeds, OpenFDA, PubMed, Google Maps, WHO ICD-11 API.
+**Only read:** WHO/UKHSA/ECDC/PAHO/Africa CDC feeds, PubMed, Google Maps, WHO ICD-11 API.
 
 **Not owned at all:** JWTs — issued entirely by the external "backend-profile" backend.
 
@@ -90,9 +91,8 @@ Unit tests: `npm test` (Vitest 4.1.10, `src/**/*.test.ts`, excluded from the bui
 |---|---|
 | **backend-profile** (`/Users/megamsquare/Documents/Personal/health/backend-profile`, external NestJS) | Issues JWTs via `SHARED_SECRET`; calls back `POST /mcp/token/revoke`, `/internal/usage`, `/admin/reset-usage`, gated by `x-server-secret` = `SERVER_SECRET`. |
 | WHO, UKHSA, ECDC, PAHO, Africa CDC | RSS/Atom, no key. |
-| OpenFDA | optional `OPENFDA_API_KEY`. |
 | CDC and NHS website pages | Full-text guides listed in `services/health-guides.ts`. CDC is US public domain; NHS is Open Government Licence v3.0 (show the source and licence). WHO pages are non-commercial, so headline and link only. |
-| Pinecone | Search index with integrated embedding (`llama-text-embed-v2`), free plan, AWS us-east-1. |
+| Pinecone | Owns the health content (index `health-content`): passages with integrated embedding (`llama-text-embed-v2`) and keyword search. Free plan, AWS us-east-1. The index schema can't be changed after creation. |
 | PubMed (NCBI eutils) | optional `PUBMED_API_KEY`. |
 | Google Maps | requires `GOOGLE_MAPS_API_KEY`. |
 | WHO ICD-11 API | OAuth2 client-credentials, `ICD11_CLIENT_ID`/`ICD11_CLIENT_SECRET`; silently disabled if absent. |
@@ -102,16 +102,16 @@ Unit tests: `npm test` (Vitest 4.1.10, `src/**/*.test.ts`, excluded from the bui
 ## Environment variable names
 
 `DATABASE_URL`, `SHARED_SECRET`, `SERVER_SECRET`, `OWNER_TOKEN`, `TEAM_ALLOWLIST`,
-`PINECONE_API_KEY`, `PUBMED_API_KEY`, `GOOGLE_MAPS_API_KEY`, `OPENFDA_API_KEY`, `USE_REDIS`, `PORT`, `NODE_ENV`,
+`PINECONE_API_KEY`, `PUBMED_API_KEY`, `GOOGLE_MAPS_API_KEY`, `USE_REDIS`, `PORT`, `NODE_ENV`,
 `MCP_SERVER_URL`, `ICD11_CLIENT_ID`, `ICD11_CLIENT_SECRET`, `OWNER_EMAIL`. Names only, never
-values. `SHARED_SECRET`/`SERVER_SECRET`/`DATABASE_URL` throw at module load if missing.
+values. `SHARED_SECRET`/`SERVER_SECRET`/`DATABASE_URL`/`PINECONE_API_KEY` throw at module load if missing.
 
 ## Conventions
 
 kebab-case filenames, one responsibility per file, `.js`-suffixed imports (NodeNext ESM). `zod`
 validates MCP tool/prompt input; HTTP route bodies are checked by hand. Tool handlers return
 `{ isError: true, ... }`; route handlers mostly let errors throw (bare 500). `console.log`/`error`
-only, no structured logging. Config via `process.env`, fail-fast for the three required secrets.
+only, no structured logging. Config via `process.env`, fail-fast for the four required secrets.
 
 **Code quality:** the rule in `~/.claude/CLAUDE.md` ("Code quality") applies here. This repo has no lint yet: ESLint, the unused-code (knip) and duplication (jscpd) checks arrive with its tooling PR; until then run `npm test`, `npm run build`, `npx knip` and `npx jscpd src` by hand.
 
@@ -139,7 +139,7 @@ the report endpoint (`src/pdf/report-generator.ts`, `GET /reports/:session_id.pd
 - `USE_REDIS` is documented but unimplemented — keep it a TODO, not a working toggle.
 - Pre-existing `symptom_sessions` rows have `user_id = NULL` — owned by nobody, not everybody.
 - ~~PDF ingest always failed~~ — **fixed 2026-12-05** (`fix/pdf-parse-v2`): `pdf-parse` 2.x exports classes, and `src/services/document-parser.ts` called the module as a function (the v1 API), so every PDF upload threw. It now uses `new PDFParse({ data }).getText({ pageJoiner: '' })` (no v2 page markers, as v1) and `destroy()`; `@types/pdf-parse` (v1 types) removed. Tests: `src/services/document-parser.test.ts`, PDFs built with `pdf-lib`.
-- `ingest_document` and `POST /upload` accept files from any valid token, including the free tier, and the Postgres search returns them to every user (source `Upload`, no link). The Pinecone index leaves them out.
+- `ingest_document` and `POST /upload` accept files from any valid token, including the free tier, and keep them in `health_articles`. Search no longer returns them.
 - Guides leave out treatment sections, but some passages still name common medicines, and phone numbers in them (999, 111, 911) are the source country's. Both need handling before patients see passages.
 - Automated tests cover the document parser, page text, chunking, guides, PubMed abstracts, Pinecone client and content search; the rest is manual e2e scripts; no CI. `scripts/generate-owner-token.ts` exists only on this machine.
 
@@ -165,4 +165,4 @@ Maintenance rule. Whenever you change code, config, commands, environment variab
 
 ## Last updated
 
-2026-12-23 (Pinecone search, CDC/NHS guides, repaired WHO/ECDC/PAHO feeds). Earlier: 2026-12-05 (code-quality rule pointer). Earlier the same day (PDF ingest fixed for pdf-parse 2; `npm test` with Vitest). Earlier: 2026-10-26
+2026-12-24 (health content moved from Postgres to Pinecone; meaning and keyword search; OpenFDA removed). Earlier: 2026-12-23 (CDC/NHS guides, repaired WHO/ECDC/PAHO feeds). Earlier: 2026-12-05 (code-quality rule pointer). Earlier the same day (PDF ingest fixed for pdf-parse 2; `npm test` with Vitest). Earlier: 2026-10-26
