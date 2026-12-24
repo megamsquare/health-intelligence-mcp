@@ -8,6 +8,8 @@
     "start": "node dist/server.js",
     "dev": "node --env-file=.env --import=tsx/esm --watch src/server.ts",
     "migrate": "node --env-file=.env --import=tsx/esm src/db/migrate.ts",
+    "index-content": "node --env-file=.env --import=tsx/esm src/index-content.ts",
+    "eval-search": "node --env-file=.env --import=tsx/esm src/eval/run.ts",
     "test": "vitest run"
   },
   "dependencies": {

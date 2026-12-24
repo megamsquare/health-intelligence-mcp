@@ -1,3 +1,5 @@
+import { decodeEntities, stripHtml } from '../lib/html-text.js';
+
 export interface HealthArticle {
   source: string;
   external_id: string;
@@ -8,16 +10,29 @@ export interface HealthArticle {
   tags: string[];
 }
 
+// WHO's RSS address now returns an error page; its news list comes from the JSON API behind who.int.
 export async function fetchWhoNews(): Promise<HealthArticle[]> {
-  const res = await fetch('https://www.who.int/rss-feeds/news-english.xml', {
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!res.ok) throw new Error(`WHO feed returned ${res.status}`);
-  return parseRss(await res.text(), 'WHO');
+  const res = await fetch(
+    'https://www.who.int/api/news/newsitems?$top=20&$orderby=PublicationDateAndTime%20desc',
+    { signal: AbortSignal.timeout(10_000) }
+  );
+  if (!res.ok) throw new Error(`WHO news returned ${res.status}`);
+  const { value } = (await res.json()) as {
+    value: { Id: string; Title: string; ItemDefaultUrl: string; PublicationDateAndTime: string }[];
+  };
+  return value.map(item => ({
+    source: 'WHO',
+    external_id: item.Id,
+    title: stripHtml(item.Title),
+    summary: null,
+    url: `https://www.who.int/news/item${item.ItemDefaultUrl}`,
+    published_at: new Date(item.PublicationDateAndTime),
+    tags: [],
+  }));
 }
 
 export async function fetchCdcNews(): Promise<HealthArticle[]> {
-  const res = await fetch('https://tools.cdc.gov/api/v2/resources/media/316422.rss', {
+  const res = await fetch('https://tools.cdc.gov/api/v2/resources/media/132608.rss', {
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`CDC feed returned ${res.status}`);
@@ -52,7 +67,7 @@ function parseRss(xml: string, source: string): HealthArticle[] {
       external_id: guid.trim(),
       title: stripHtml(title),
       summary: description ? stripHtml(description).slice(0, 500) : null,
-      url: link?.trim() ?? null,
+      url: link ? decodeEntities(link.trim()) : null,
       published_at: pubDate ? new Date(pubDate) : null,
       tags: [],
     });
@@ -72,7 +87,7 @@ function parseAtom(xml: string, source: string): HealthArticle[] {
     const summary = extractTag(entry, 'summary');
 
     const linkMatch = entry.match(/<link[^>]+rel="alternate"[^>]+href="([^"]+)"/);
-    const url = linkMatch?.[1] ?? null;
+    const url = linkMatch ? decodeEntities(linkMatch[1]) : null;
 
     if (!title || !id) continue;
 
@@ -106,7 +121,7 @@ function extractCdata(xml: string, tag: string): string | null {
 
 export async function fetchEcdcNews(): Promise<HealthArticle[]> {
   const res = await fetch(
-    'https://www.ecdc.europa.eu/en/rss.xml',
+    'https://www.ecdc.europa.eu/en/taxonomy/term/1307/feed',
     { signal: AbortSignal.timeout(10_000) }
   );
   if (!res.ok) throw new Error(`ECDC feed returned ${res.status}`);
@@ -115,7 +130,7 @@ export async function fetchEcdcNews(): Promise<HealthArticle[]> {
 
 export async function fetchPahoNews(): Promise<HealthArticle[]> {
   const res = await fetch(
-    'https://www.paho.org/en/rss-feeds/news',
+    'https://www.paho.org/en/rss.xml',
     { signal: AbortSignal.timeout(10_000) }
   );
   if (!res.ok) throw new Error(`PAHO feed returned ${res.status}`);
@@ -129,15 +144,4 @@ export async function fetchAfricaCdcNews(): Promise<HealthArticle[]> {
   );
   if (!res.ok) throw new Error(`Africa CDC feed returned ${res.status}`);
   return parseRss(await res.text(), 'AfricaCDC');
-}
-
-function stripHtml(html: string): string {
-  return html
-    .replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .trim();
 }

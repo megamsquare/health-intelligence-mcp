@@ -22,7 +22,7 @@ Fetches and stores articles from health authority feeds. Always call this before
 
 | Parameter | Type | Default | Notes |
 |---|---|---|---|
-| `sources` | `string[]` | all 7 | `WHO`, `CDC`, `NHS`, `OpenFDA`, `ECDC`, `PAHO`, `AfricaCDC` |
+| `sources` | `string[]` | all 6 | `WHO`, `CDC`, `NHS`, `ECDC`, `PAHO`, `AfricaCDC` |
 
 **Returns:** `{ ingested: number, skipped_duplicates: number }`
 
@@ -31,7 +31,7 @@ Fetches and stores articles from health authority feeds. Always call this before
 ---
 
 ### 2. `ingest_document`
-Uploads a medical document so its contents become searchable and usable as citation sources in symptom assessments.
+Uploads a medical document for the team to review. Uploads never appear in search or as citations, because they have no public source to cite.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -48,11 +48,11 @@ Uploads a medical document so its contents become searchable and usable as citat
 ---
 
 ### 3. `search_health_content`
-Full-text search across stored articles, ranked by relevance. Optionally runs a live PubMed search in parallel.
+Searches the health guides and news in Pinecone two ways at once, by meaning and by keywords, and returns the best passage of each article with its source, title and link. Returns nothing when no passage is close enough to the question. Optionally runs a live PubMed search in parallel.
 
 | Parameter | Type | Default | Notes |
 |---|---|---|---|
-| `query` | `string` | — | Keywords or medical terms |
+| `query` | `string` | — | A plain question or keywords |
 | `limit` | `integer` | `10` | Max results per source. Range: 1–20 |
 | `include_pubmed` | `boolean` | `true` | Adds ~1–2 s but returns peer-reviewed research |
 
@@ -178,14 +178,6 @@ Read these resources to give Claude richer context before responding, especially
 8. Offer generate_medical_report so they can bring the PDF to a doctor
 ```
 
-### Drug recall / safety alert check
-
-```
-1. ingest_health_news(sources=["OpenFDA"])
-2. search_health_content(query="<drug name> recall", include_pubmed=false)
-3. Present results with source and date. Note if no recalls found.
-```
-
 ### Find a doctor after assessment
 
 ```
@@ -199,12 +191,12 @@ Read these resources to give Claude richer context before responding, especially
 4. Present results sorted by distance. Include rating and Maps link.
 ```
 
-### Upload and search a custom document
+### Upload a custom document
 
 ```
 1. Receive file from user (read as base64)
 2. ingest_document(content_base64, filename, mime_type)
-3. If status="ingested" → confirm upload, then search_health_content to verify it appears
+3. If status="ingested" → confirm upload, and explain it won't appear in search
 4. If status="duplicate" → tell user the file was already uploaded
 ```
 
