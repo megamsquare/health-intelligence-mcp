@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "MCP server for health intelligence — news ingestion, symptom checking, specialist finding, and medical document generation",
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "build": "tsc",
     "start": "node dist/server.js",
@@ -11,24 +14,24 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.12.0",
-    "express": "^4.21.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "express": "^4.22.3",
     "jsonwebtoken": "^9.0.3",
-    "mammoth": "^1.12.0",
-    "multer": "^2.1.1",
+    "mammoth": "^1.13.1",
+    "multer": "^2.5.0",
     "pdf-lib": "^1.17.1",
     "pdf-parse": "^2.4.5",
-    "pg": "^8.13.3",
-    "zod": "^3.24.1"
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/express": "^5.0.0",
+    "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/multer": "^2.1.0",
-    "@types/node": "^22.0.0",
-    "@types/pg": "^8.11.10",
-    "tsx": "^4.19.2",
-    "typescript": "^5.8.3",
-    "vitest": "4.1.10"
+    "@types/multer": "^2.3.0",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "4.1.12"
   }
 }

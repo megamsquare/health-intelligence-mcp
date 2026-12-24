@@ -233,7 +233,7 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
           .min(0)
           .describe('Current step number (0-indexed) from the previous response'),
         answer: z
-          .union([z.string(), z.number(), z.record(z.boolean())])
+          .union([z.string(), z.number(), z.record(z.string(), z.boolean())])
           .describe(
             'Answer for this step: a string for choice questions, an integer for severity, ' +
               'or an object of {key: boolean} for yes/no questions'

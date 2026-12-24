@@ -20,10 +20,10 @@ merged to `main`. No staging, no CI gate — **treat every change as a productio
 
 ## Stack and versions
 
-TypeScript `strict: true`, ES2022/NodeNext, Node 20 (Dockerfile `node:20-alpine`), npm. Key deps:
-`@modelcontextprotocol/sdk` ^1.12.0, `express` ^4.21.2, `jsonwebtoken` ^9.0.3, `pg` ^8.13.3,
-`zod` ^3.24.1, `pdf-lib` ^1.17.1, `pdf-parse` ^2.4.5, `mammoth` ^1.12.0, `multer` ^2.1.1; dev:
-`tsx` ^4.19.2, `typescript` ^5.8.3. No ESLint/Prettier, no test framework, no CI.
+TypeScript `strict: true`, ES2022/NodeNext, Node 24 (Dockerfile `node:24-alpine`), npm. Key deps:
+`@modelcontextprotocol/sdk` ^1.32.3, `express` ^4.22.3, `jsonwebtoken` ^9.0.3, `pg` ^8.23.1,
+`zod` ^4.6.7, `pdf-lib` ^1.17.1, `pdf-parse` ^2.4.5, `mammoth` ^1.13.1, `multer` ^2.5.0; dev:
+`tsx` ^4.23.16, `typescript` ^5.9.3. No ESLint/Prettier, no test framework, no CI.
 
 ## Commands (exact)
 
@@ -40,7 +40,7 @@ TypeScript `strict: true`, ES2022/NodeNext, Node 20 (Dockerfile `node:20-alpine`
 | e2e: JWT/quota/revocation | `node --env-file=.env e2e-auth.mjs [base-url]` |
 | Local DB | `docker-compose up` |
 
-Unit tests: `npm test` (Vitest 4.1.10, `src/**/*.test.ts`, excluded from the build). No `lint`/`typecheck` script; typechecking is implicit in `build`.
+Unit tests: `npm test` (Vitest 4.1.12, `src/**/*.test.ts`, excluded from the build). No `lint`/`typecheck` script; typechecking is implicit in `build`.
 
 ## Map
 
@@ -155,4 +155,4 @@ Maintenance rule. Whenever you change code, config, commands, environment variab
 
 ## Last updated
 
-2026-12-05 (code-quality rule pointer). Earlier the same day (PDF ingest fixed for pdf-parse 2; `npm test` with Vitest). Earlier: 2026-10-26
+2026-12-24 (dependencies and Node 24). Earlier: 2026-12-05 (code-quality rule pointer). Earlier the same day (PDF ingest fixed for pdf-parse 2; `npm test` with Vitest). Earlier: 2026-10-26

@@ -35,8 +35,9 @@ export async function buildPreAppointmentPrepPrompt(args: { condition: string; s
       } else if (session?.completed_at) {
         const assessment = session.assessment as Record<string, unknown> | null;
         type AssessmentCondition = { condition: string; icd_code?: string; notes?: string; sources?: Array<{ source: string; title: string }> };
-        const conditionLines = Array.isArray(assessment?.likely_conditions)
-          ? (assessment.likely_conditions as AssessmentCondition[]).map(c => {
+        const likelyConditions = assessment?.likely_conditions;
+        const conditionLines = Array.isArray(likelyConditions)
+          ? (likelyConditions as AssessmentCondition[]).map(c => {
               const icd = c.icd_code ? ` (ICD-11: ${c.icd_code})` : '';
               const src = c.sources && c.sources.length > 0
                 ? ` — cited by ${c.sources.map(s => s.source).join(', ')}`

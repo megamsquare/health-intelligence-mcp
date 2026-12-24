@@ -50,7 +50,7 @@ A remote [Model Context Protocol](https://modelcontextprotocol.io) server that g
 | Layer | Technology |
 | --- | --- |
 | Protocol | Model Context Protocol — Streamable HTTP transport |
-| Runtime | Node.js 20, TypeScript 5 |
+| Runtime | Node.js 24, TypeScript 5 |
 | MCP framework | `@modelcontextprotocol/sdk` |
 | HTTP server | Express 4 |
 | Schema validation | Zod |
@@ -126,8 +126,8 @@ graph TD
 
 | Tool | Minimum version | Notes |
 | --- | --- | --- |
-| Node.js | 20 | Required for `--env-file` flag and `fetch` built-in |
-| npm | 10 | Bundled with Node 20 |
+| Node.js | 24 | Required for `--env-file` flag and `fetch` built-in |
+| npm | 11 | Bundled with Node 24 |
 | Docker + Docker Compose | 24 / 2.x | Optional — only for the Docker setup path |
 | PostgreSQL client | Any | Optional — only needed to run `schema.sql` manually |
 
