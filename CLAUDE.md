@@ -66,7 +66,7 @@ Unit tests: `npm test` (Vitest 4.1.10, `src/**/*.test.ts`, excluded from the bui
 - Tool/resource/prompt call: `server.ts` → `routes/app-routes.ts` (`/mcp`) → `authMiddleware` →
   per-request `McpServer` → `register/*.ts` → `tools|resources|prompts/*`.
 - Content search: `tools/search-health-content.ts` → `services/pinecone.ts`: one request ranks by
-  meaning and by keywords and fuses the two; `MIN_SIMILARITY` drops passages too far from the question.
+  meaning (counted double) and by keywords and fuses the two; `MIN_SIMILARITY` drops passages too far from the question.
 - Content storage: `tools/ingest-health-news.ts` → `tools/store-articles.ts` → Pinecone. Nothing without a link is stored.
 - Symptom check: `tools/symptom-checker.ts` → `symptom/questions.ts` + `assessment.ts` →
   enrichment via `services/icd11.ts` + `search-health-content.ts` → `symptom_sessions`.

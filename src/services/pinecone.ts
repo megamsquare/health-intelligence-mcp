@@ -123,16 +123,19 @@ export async function openingPassagesSince(since: number): Promise<PassageDocume
   return fetchPassages({ filter: { chunk_number: { $eq: 0 }, published_ms: { $gte: since } }, limit: FETCH_LIMIT });
 }
 
-/** Ranks passages by meaning and by keywords in one request, and lets Pinecone fuse the two rankings. */
+/**
+ * Ranks passages by meaning and by keywords in one request, and lets Pinecone fuse the two rankings.
+ * Meaning counts double: it scored best in `npm run eval-search`.
+ */
 export async function searchPassages(query: string, topK: number): Promise<PassageMatch[]> {
   const res = await assertOk(
     await request(await documentsUrl('search'), {
       top_k: topK,
       score_by: [
-        { type: 'embed', fields: ['chunk_text'], query },
-        { type: 'text', fields: ['chunk_text'], query },
+        { alias: 'meaning', type: 'embed', fields: ['chunk_text'], query },
+        { alias: 'keywords', type: 'text', fields: ['chunk_text'], query },
       ],
-      fusion: { type: 'rrf', include_scores: true },
+      fusion: { type: 'rrf', include_scores: true, clauses: { meaning: { weight: 2 }, keywords: { weight: 1 } } },
       include_fields: ['*'],
     }),
     'search'

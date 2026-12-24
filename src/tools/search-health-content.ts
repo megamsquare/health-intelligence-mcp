@@ -14,8 +14,8 @@ const cache = new TtlCache<string, SearchResult>(5 * 60_000);
 
 // Pinecone always returns its nearest passages, however far off they are. Below this
 // similarity a passage doesn't answer the question, and no result is the right result.
-// shortcut: a cautious starting value, set it from `npm run eval-search` before the first release.
-const MIN_SIMILARITY = 0.2;
+// Set from `npm run eval-search`: the lowest right answer scored 0.252, the closest unrelated question 0.246.
+const MIN_SIMILARITY = 0.25;
 
 // Several passages of one article can match, so more are fetched than articles are returned.
 const PASSAGES_PER_ARTICLE = 4;

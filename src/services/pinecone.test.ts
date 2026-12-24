@@ -46,8 +46,8 @@ describe('pinecone', () => {
     expect(bodyOf(1)).toMatchObject({
       top_k: 5,
       score_by: [
-        { type: 'embed', fields: ['chunk_text'], query: 'fever' },
-        { type: 'text', fields: ['chunk_text'], query: 'fever' },
+        { alias: 'meaning', type: 'embed', fields: ['chunk_text'], query: 'fever' },
+        { alias: 'keywords', type: 'text', fields: ['chunk_text'], query: 'fever' },
       ],
       fusion: { type: 'rrf', include_scores: true },
     });

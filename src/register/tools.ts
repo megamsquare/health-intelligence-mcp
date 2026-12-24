@@ -143,7 +143,7 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
     {
       description:
         'Search health guides and news from WHO, CDC, NHS, ECDC, PAHO, and Africa CDC, with optional live PubMed research search. ' +
-        'Takes a plain question or keywords. Returns the best matching passage of each article with its source, title and url: cite these in every answer. ' +
+        'Takes a plain question or keywords. Returns the best matching passage of each article with its source, title and url: cite these in every answer. If the passages don\'t answer the question, say so instead of guessing. ' +
         'Phone numbers in a passage (999, 111, 911) belong to the country of its source, not necessarily the reader\'s. ' +
         'Call ingest_health_news first if stored results are empty. ' +
         'Does NOT diagnose conditions — use start_symptom_check for symptom assessment.',
