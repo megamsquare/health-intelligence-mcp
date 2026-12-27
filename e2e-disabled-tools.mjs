@@ -2,10 +2,12 @@
  * E2E test for the public symptom-tool shutoff (fix/disable-public-symptom-tools).
  *
  * Covers:
- *  - tools/list hides start_symptom_check, answer_symptom_question, and
- *    generate_medical_report for a non-team caller, and shows them for a team caller.
- *  - tools/call on each of those three is refused ("This tool is not available.")
- *    for a non-team caller, and succeeds for a team caller.
+ *  - tools/list hides ingest_document, start_symptom_check, answer_symptom_question,
+ *    and generate_medical_report for a non-team caller, and shows them for a team caller.
+ *  - tools/call on each of those is refused ("This tool is not available.") for a
+ *    non-team caller. The symptom and report tools succeed for a team caller;
+ *    ingest_document is not run for one, because it would add a document to search.
+ *  - POST /upload is refused (403) for a non-team caller.
  *  - GET /reports/:session_id.pdf returns 404 for: no token, a non-team token,
  *    and a team token that doesn't own the session — and 200 for the owner.
  *
@@ -94,7 +96,7 @@ async function toolCall(token, name, args) {
   return { isError: envelope?.result?.isError === true, text };
 }
 
-const GATED_TOOLS = ['start_symptom_check', 'answer_symptom_question', 'generate_medical_report'];
+const GATED_TOOLS = ['ingest_document', 'start_symptom_check', 'answer_symptom_question', 'generate_medical_report'];
 
 console.log(`\nTarget: ${BASE}\n`);
 
@@ -105,17 +107,17 @@ console.log('1 — tools/list visibility:');
   const outsiderList = await toolsList(OUTSIDER_TOKEN);
   const missing = GATED_TOOLS.filter((t) => !outsiderList.includes(t));
   if (missing.length === GATED_TOOLS.length) {
-    pass('tools/list (outsider) hides all 3 gated tools');
+    pass('tools/list (outsider) hides all gated tools');
   } else {
-    fail('tools/list (outsider)', `expected all 3 hidden, still saw: ${GATED_TOOLS.filter((t) => outsiderList.includes(t)).join(', ') || 'none missing?!'}`);
+    fail('tools/list (outsider)', `expected all hidden, still saw: ${GATED_TOOLS.filter((t) => outsiderList.includes(t)).join(', ') || 'none missing?!'}`);
   }
 
   const teamList = await toolsList(TEAM_TOKEN);
   const shown = GATED_TOOLS.filter((t) => teamList.includes(t));
   if (shown.length === GATED_TOOLS.length) {
-    pass('tools/list (team) shows all 3 gated tools');
+    pass('tools/list (team) shows all gated tools');
   } else {
-    fail('tools/list (team)', `expected all 3 shown, missing: ${GATED_TOOLS.filter((t) => !teamList.includes(t)).join(', ')}`);
+    fail('tools/list (team)', `expected all shown, missing: ${GATED_TOOLS.filter((t) => !teamList.includes(t)).join(', ')}`);
   }
 }
 
@@ -124,6 +126,7 @@ console.log('1 — tools/list visibility:');
 console.log('\n2 — tools/call refusal for non-team caller:');
 {
   const argsByTool = {
+    ingest_document: { content_base64: '', filename: 'refused.txt' },
     start_symptom_check: { country: 'Nigeria' },
     answer_symptom_question: { session_id: randomUUID(), step: 0, answer: 'Fever' },
     generate_medical_report: { session_id: randomUUID() },
@@ -136,6 +139,14 @@ console.log('\n2 — tools/call refusal for non-team caller:');
       fail(`${tool} (outsider)`, `expected isError + "This tool is not available.", got isError=${r.isError} text=${JSON.stringify(r.text)}`);
     }
   }
+}
+
+{
+  const body = new FormData();
+  body.append('file', new Blob(['refused']), 'refused.txt');
+  const res = await fetch(`${BASE}/upload`, { method: 'POST', headers: { Authorization: `Bearer ${OUTSIDER_TOKEN}` }, body });
+  if (res.status === 403) pass('POST /upload (outsider) → 403');
+  else fail('POST /upload (outsider)', `expected 403, got ${res.status}`);
 }
 
 // ── 3. tools/call succeeds for a team caller — drive a full session ──────────

@@ -1,4 +1,4 @@
-import { type Express } from 'express';
+import { type Express, type RequestHandler } from 'express';
 import multer from 'multer';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { type McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -33,6 +33,14 @@ export function registerAppRoutes(app: Express, createServer: (ctx: RegisterTool
     const origin = req.headers.origin;
     if (origin && !ALLOWED_ORIGINS.has(origin)) {
       res.status(403).json({ error: 'Origin not allowed' });
+      return;
+    }
+
+    // authMiddleware counts requests, so an array of calls would count as one against the daily limit.
+    if (Array.isArray(req.body)) {
+      res
+        .status(400)
+        .json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Send one message per request.' } });
       return;
     }
 
@@ -119,9 +127,16 @@ export function registerAppRoutes(app: Express, createServer: (ctx: RegisterTool
     }
   });
 
-  // Document upload — doctors POST a file (multipart/form-data, field name "file").
-  // Auth-gated with the same Bearer token used for MCP. Supports PDF, DOCX, TXT, MD, CSV up to 20 MB.
-  app.post('/upload', authMiddleware, upload.single('file'), async (req, res) => {
+  // Document upload — the team POSTs a file (multipart/form-data, field name "file").
+  // Same Bearer token as MCP, team allowlist only: an uploaded document shows in everyone's search.
+  // The check runs before multer, so a refused file is never read. Supports PDF, DOCX, TXT, MD, CSV up to 20 MB.
+  const teamOnly: RequestHandler = (req, res, next) => {
+    if (isTeamMember(req.user)) return next();
+    logGatedRefusal('upload', req.user, 'not-team-member');
+    res.status(403).json({ error: 'Document upload is limited to the team.' });
+  };
+
+  app.post('/upload', authMiddleware, teamOnly, upload.single('file'), async (req, res) => {
     if (!req.file) {
       res.status(400).json({ error: 'No file received. Send a multipart/form-data POST with a field named "file".' });
       return;
