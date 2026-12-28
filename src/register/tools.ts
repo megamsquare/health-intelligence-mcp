@@ -98,9 +98,9 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
     'ingest_document',
     {
       description:
-        'Upload a medical document (PDF, DOCX, TXT, Markdown, CSV) to make its contents searchable and available for assessment enrichment. ' +
+        'Upload a medical document (PDF, DOCX, TXT, Markdown, CSV) for the team to review. ' +
         'Accepts the file as a base64-encoded string. Duplicate uploads of the same file are silently ignored (SHA-256 dedup). ' +
-        'Once ingested, the document text is indexed by FTS and can be returned as a citation source in symptom assessments. ' +
+        'Uploads are kept private: they never appear in search_health_content or as a citation, because they have no public source to cite. ' +
         'Supported formats: PDF, DOCX, TXT, MD, CSV, JSON. Maximum file size: 20 MB.',
       inputSchema: {
         content_base64: z.string().describe('Base64-encoded file content'),

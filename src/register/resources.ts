@@ -16,8 +16,8 @@ export function registerResources(server: McpServer, ctx: RegisterResourcesConte
     {
       title: 'Recent Health Articles',
       description:
-        'The 50 most recently ingested articles from WHO, CDC, NHS, OpenFDA, ECDC, PAHO, Africa CDC, and doctor-uploaded documents. ' +
-        'Source field is one of: WHO | CDC | NHS | OpenFDA | ECDC | PAHO | AfricaCDC | Upload.',
+        'The 50 most recently ingested articles from WHO, CDC, NHS, OpenFDA, ECDC, PAHO, and Africa CDC. ' +
+        'Source field is one of: WHO | CDC | NHS | OpenFDA | ECDC | PAHO | AfricaCDC.',
       mimeType: 'application/json',
     },
     async (_uri) => {

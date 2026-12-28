@@ -16,6 +16,7 @@ export async function fetchRecentArticles(): Promise<RecentArticle[]> {
     `SELECT id, source, title, summary, url,
             published_at, ingested_at, tags
      FROM health_articles
+     WHERE source <> 'Upload'
      ORDER BY ingested_at DESC
      LIMIT 50`
   );
