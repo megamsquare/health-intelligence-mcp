@@ -2,7 +2,7 @@
 // answer_symptom_question, generate_medical_report, the PDF report endpoint,
 // and the session/condition-detail MCP resources) to an internal team only,
 // pending a real clinical/legal review of that surface. Document upload
-// (ingest_document, POST /upload) is gated too: uploads show in everyone's search.
+// (ingest_document, POST /upload) is gated too.
 //
 // Fails closed: a missing, empty, or unreadable TEAM_ALLOWLIST refuses
 // everyone, including the team itself. Never hard-code allowlist entries —

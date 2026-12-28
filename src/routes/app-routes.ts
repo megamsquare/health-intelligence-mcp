@@ -128,7 +128,7 @@ export function registerAppRoutes(app: Express, createServer: (ctx: RegisterTool
   });
 
   // Document upload — the team POSTs a file (multipart/form-data, field name "file").
-  // Same Bearer token as MCP, team allowlist only: an uploaded document shows in everyone's search.
+  // Same Bearer token as MCP, team allowlist only.
   // The check runs before multer, so a refused file is never read. Supports PDF, DOCX, TXT, MD, CSV up to 20 MB.
   const teamOnly: RequestHandler = (req, res, next) => {
     if (isTeamMember(req.user)) return next();

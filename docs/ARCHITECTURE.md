@@ -125,8 +125,8 @@ Gated surfaces, and how each enforces it:
   via `.disable()`, called when `ctx.hideGatedToolsFromList` is true — cosmetic only, the real
   gate is `gateTool()`.
 - **Endpoint** `POST /upload` (`src/routes/app-routes.ts`) — team check after `authMiddleware` and
-  before multer, so a refused file is never read; answers `403`. Gated, with `ingest_document`,
-  because an uploaded document shows in everyone's search.
+  before multer, so a refused file is never read; answers `403`. Gated, with `ingest_document`.
+  Search and `health://articles/recent` leave uploads and OpenFDA recalls out.
 - **Resource** `health://conditions/{name}` (`src/register/resources.ts`) — gated because it
   leaks per-session identifiers (`session_id`, `primary_symptom`, `urgency`) across all users for
   a named condition.

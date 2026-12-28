@@ -33,7 +33,7 @@ A remote [Model Context Protocol](https://modelcontextprotocol.io) server that g
 ## Features
 
 - **Health news ingestion** — fetch and deduplicate articles from WHO, CDC, NHS, OpenFDA, ECDC, PAHO, and Africa CDC into PostgreSQL with a full-text search index
-- **Document ingestion** (team only) — upload any medical PDF, DOCX, TXT, Markdown, CSV, or JSON file; SHA-256 deduplicated and indexed for FTS and symptom assessment enrichment
+- **Document ingestion** (team only) — upload any medical PDF, DOCX, TXT, Markdown, CSV, or JSON file; SHA-256 deduplicated and never shown in search
 - **Research search** — PostgreSQL FTS ranked by relevance, with optional live PubMed search
 - **Multi-step symptom checker** — 6-step clinical history flow (primary symptom → duration → severity → associated symptoms → medical history → emergency flags) with persistent session state in PostgreSQL
 - **Urgency assessment** — rule-based engine returning `EMERGENCY / URGENT / SOON / ROUTINE` with likely conditions and recommended action
@@ -454,9 +454,9 @@ Annotations: `readOnlyHint: false` · `destructiveHint: false` · `openWorldHint
 
 ### `ingest_document`
 
-**Team only:** limited to `TEAM_ALLOWLIST`, like `POST /upload`, because an uploaded document shows in everyone's search. Other keys don't see the tool and are refused.
+**Team only:** limited to `TEAM_ALLOWLIST`, like `POST /upload`. Other keys don't see the tool and are refused.
 
-Upload a medical document to make its contents searchable and available for symptom assessment enrichment. Accepts the file as a base64-encoded string. Duplicate uploads of the same file are silently ignored (SHA-256 dedup).
+Upload a medical document for the team to review. Uploads never appear in search or as citations. Accepts the file as a base64-encoded string. Duplicate uploads of the same file are silently ignored (SHA-256 dedup).
 
 Annotations: `readOnlyHint: false` · `destructiveHint: false`
 
@@ -1464,7 +1464,7 @@ npm run build    # tsc — zero errors expected
 - **Endpoint:** `https://api.fda.gov/drug/enforcement.json`
 - **Auth:** API key optional; raises rate limit from 240 to 1 000 req/min
 - **Docs:** [open.fda.gov/apis](https://open.fda.gov/apis/)
-- **Content:** Drug enforcement actions, recalls, safety alerts
+- **Content:** Drug enforcement actions, recalls, safety alerts. Stored, but never shown in search or recent articles, because they name medicines and have no link to cite
 
 ### ECDC (European Centre for Disease Prevention and Control)
 

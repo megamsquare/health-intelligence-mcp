@@ -48,6 +48,7 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
     {
       description:
         'Fetch and store verified health news from WHO, CDC, NHS, OpenFDA, ECDC, PAHO, and Africa CDC. ' +
+        'OpenFDA drug recalls are stored but never returned by search, so an empty search does not mean a medicine has no recall. ' +
         'Call this to refresh the article database before searching. Returns counts of new and duplicate articles. ' +
         'Does NOT search symptoms or conditions — use search_health_content for that.',
       inputSchema: {
@@ -98,9 +99,9 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
     'ingest_document',
     {
       description:
-        'Upload a medical document (PDF, DOCX, TXT, Markdown, CSV) to make its contents searchable and available for assessment enrichment. ' +
+        'Upload a medical document (PDF, DOCX, TXT, Markdown, CSV) for the team to review. ' +
         'Accepts the file as a base64-encoded string. Duplicate uploads of the same file are silently ignored (SHA-256 dedup). ' +
-        'Once ingested, the document text is indexed by FTS and can be returned as a citation source in symptom assessments. ' +
+        'Uploads are kept private: they never appear in search_health_content or as a citation, because they have no public source to cite. ' +
         'Supported formats: PDF, DOCX, TXT, MD, CSV, JSON. Maximum file size: 20 MB.',
       inputSchema: {
         content_base64: z.string().describe('Base64-encoded file content'),
@@ -144,14 +145,14 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
     'search_health_content',
     {
       description:
-        'Full-text search across stored articles from WHO, CDC, NHS, OpenFDA, ECDC, PAHO, and Africa CDC, with optional live PubMed research search. ' +
+        'Full-text search across stored articles from WHO, CDC, NHS, ECDC, PAHO, and Africa CDC, with optional live PubMed research search. ' +
         'Returns stored articles ranked by relevance plus optional PubMed results. ' +
         'Call ingest_health_news first if stored results are empty. ' +
         'Does NOT diagnose conditions — use start_symptom_check for symptom assessment.',
       inputSchema: {
         query: z
           .string()
-          .describe('Search keywords or medical terms, e.g. "influenza vaccine" or "drug recall metformin"'),
+          .describe('Search keywords or medical terms, e.g. "influenza vaccine" or "malaria prevention"'),
         limit: z.number().int().min(1).max(20).default(10).describe('Max results per source. Hard cap: 20.'),
         include_pubmed: z
           .boolean()

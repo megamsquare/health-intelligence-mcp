@@ -155,4 +155,4 @@ Maintenance rule. Whenever you change code, config, commands, environment variab
 
 ## Last updated
 
-2026-12-28 (dependencies and Node 24; array requests to `/mcp` refused; document upload limited to the team). Earlier: 2026-12-05 (code-quality rule pointer). Earlier the same day (PDF ingest fixed for pdf-parse 2; `npm test` with Vitest). Earlier: 2026-10-26
+2026-12-28 (uploads and OpenFDA recalls left out of search and recent articles; dependencies and Node 24; array requests to `/mcp` refused; document upload limited to the team). Earlier: 2026-12-05 (code-quality rule pointer). Earlier the same day (PDF ingest fixed for pdf-parse 2; `npm test` with Vitest). Earlier: 2026-10-26

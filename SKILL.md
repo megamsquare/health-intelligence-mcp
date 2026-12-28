@@ -3,11 +3,11 @@
 ## When to use this skill
 
 Use this skill whenever a user wants to:
-- Search for health news, disease outbreaks, or drug recalls
+- Search for health news or disease outbreaks
 - Check symptoms or get an urgency assessment
 - Find nearby doctors, hospitals, or clinics
 - Generate a PDF medical report to bring to a doctor
-- Upload a medical document to make it searchable (team keys only)
+- Upload a medical document for the team to review (team keys only)
 - Ask about a specific medical condition
 
 **Server endpoint:** `https://health-intelligence-mcp.onrender.com/mcp`
@@ -33,7 +33,7 @@ Fetches and stores articles from health authority feeds. Always call this before
 ### 2. `ingest_document`
 **Team keys only.** Other keys don't see this tool and are refused.
 
-Uploads a medical document so its contents become searchable and usable as citation sources in symptom assessments.
+Uploads a medical document for the team to review. Uploads never appear in search or as citations, because they have no public source to cite.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -180,14 +180,6 @@ Read these resources to give Claude richer context before responding, especially
 8. Offer generate_medical_report so they can bring the PDF to a doctor
 ```
 
-### Drug recall / safety alert check
-
-```
-1. ingest_health_news(sources=["OpenFDA"])
-2. search_health_content(query="<drug name> recall", include_pubmed=false)
-3. Present results with source and date. Note if no recalls found.
-```
-
 ### Find a doctor after assessment
 
 ```
@@ -201,12 +193,12 @@ Read these resources to give Claude richer context before responding, especially
 4. Present results sorted by distance. Include rating and Maps link.
 ```
 
-### Upload and search a custom document (team keys only)
+### Upload a custom document (team keys only)
 
 ```
 1. Receive file from user (read as base64)
 2. ingest_document(content_base64, filename, mime_type)
-3. If status="ingested" → confirm upload, then search_health_content to verify it appears
+3. If status="ingested" → confirm upload, and explain it won't appear in search
 4. If status="duplicate" → tell user the file was already uploaded
 ```
 
