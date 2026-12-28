@@ -63,7 +63,7 @@ try {
 try {
   const result = await mcpCall('tools/call', {
     name: 'ingest_health_news',
-    arguments: { sources: ['WHO', 'CDC', 'NHS', 'OpenFDA'] },
+    arguments: { sources: ['WHO', 'CDC', 'NHS'] },
   });
   const j = toolJSON(result);
   if (typeof j.ingested === 'number' && typeof j.skipped_duplicates === 'number') {

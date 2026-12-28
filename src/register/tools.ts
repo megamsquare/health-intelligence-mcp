@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { ingestHealthNews } from '../tools/ingest-health-news.js';
+import { ingestHealthNews, SOURCES } from '../tools/ingest-health-news.js';
 import { ingestDocument } from '../tools/ingest-document.js';
 import { searchHealthContent } from '../tools/search-health-content.js';
 import { startSymptomCheck, answerSymptomQuestion } from '../tools/symptom-checker.js';
@@ -47,15 +47,14 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
     'ingest_health_news',
     {
       description:
-        'Fetch and store verified health news from WHO, CDC, NHS, OpenFDA, ECDC, PAHO, and Africa CDC. ' +
-        'OpenFDA drug recalls are stored but never returned by search, so an empty search does not mean a medicine has no recall. ' +
+        'Fetch and store verified health news from WHO, CDC, NHS, ECDC, PAHO, and Africa CDC. ' +
         'Call this to refresh the article database before searching. Returns counts of new and duplicate articles. ' +
         'Does NOT search symptoms or conditions — use search_health_content for that.',
       inputSchema: {
         sources: z
-          .array(z.enum(['WHO', 'CDC', 'NHS', 'OpenFDA', 'ECDC', 'PAHO', 'AfricaCDC']))
-          .default(['WHO', 'CDC', 'NHS', 'OpenFDA', 'ECDC', 'PAHO', 'AfricaCDC'])
-          .describe('Which sources to fetch. Defaults to all seven.'),
+          .array(z.enum(SOURCES))
+          .default([...SOURCES])
+          .describe('Which sources to fetch. Defaults to all six.'),
       },
       annotations: {
         title: 'Ingest Health News',
@@ -145,14 +144,18 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
     'search_health_content',
     {
       description:
-        'Full-text search across stored articles from WHO, CDC, NHS, ECDC, PAHO, and Africa CDC, with optional live PubMed research search. ' +
-        'Returns stored articles ranked by relevance plus optional PubMed results. ' +
+        'Search health guides and news from WHO, CDC, NHS, ECDC, PAHO, and Africa CDC, with optional live PubMed research search. ' +
+        'Takes a plain question or keywords. Returns the best matching passage of each article with its source, title and url: cite these in every answer. If the passages don\'t answer the question, say so instead of guessing. ' +
+        'Passages leave out medicine names and doses, and say "your local emergency number" where the source gave its own: tell the reader their country\'s number. ' +
         'Call ingest_health_news first if stored results are empty. ' +
         'Does NOT diagnose conditions — use start_symptom_check for symptom assessment.',
       inputSchema: {
         query: z
           .string()
-          .describe('Search keywords or medical terms, e.g. "influenza vaccine" or "malaria prevention"'),
+          .trim()
+          .min(1)
+          .max(1000)
+          .describe('A plain question or keywords, e.g. "how can I protect my baby from malaria" or "influenza vaccine"'),
         limit: z.number().int().min(1).max(20).default(10).describe('Max results per source. Hard cap: 20.'),
         include_pubmed: z
           .boolean()

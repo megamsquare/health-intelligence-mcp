@@ -1,27 +1,20 @@
-import { db } from '../db/client.js';
+import { openingPassagesSince } from '../services/pinecone.js';
 
-// Never shown: uploads and US drug recalls name medicines, and have no public link to cite.
-export const SHOWN_SOURCES = `source NOT IN ('Upload', 'OpenFDA')`;
+const RECENT_DAYS = 90;
+const MAX_ARTICLES = 50;
 
-export interface RecentArticle {
-  id: string;
-  source: string;
-  title: string;
-  summary: string | null;
-  url: string | null;
-  published_at: string | null;
-  ingested_at: string;
-  tags: string[];
-}
-
-export async function fetchRecentArticles(): Promise<RecentArticle[]> {
-  const result = await db.query<RecentArticle>(
-    `SELECT id, source, title, summary, url,
-            published_at, ingested_at, tags
-     FROM health_articles
-     WHERE ${SHOWN_SOURCES}
-     ORDER BY ingested_at DESC
-     LIMIT 50`
-  );
-  return result.rows;
+/** The latest articles, newest first, each with its opening passage as the summary. */
+export async function fetchRecentArticles() {
+  const passages = await openingPassagesSince(Date.now() - RECENT_DAYS * 86_400_000);
+  return passages
+    .sort((a, b) => (b.published_ms ?? 0) - (a.published_ms ?? 0))
+    .slice(0, MAX_ARTICLES)
+    .map(({ source, title, chunk_text, url, published_at, tags }) => ({
+      source,
+      title,
+      summary: chunk_text,
+      url,
+      published_at,
+      tags,
+    }));
 }

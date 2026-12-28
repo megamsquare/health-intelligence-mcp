@@ -1,4 +1,5 @@
 import { db } from '../db/client.js';
+import { searchHealthContent } from '../tools/search-health-content.js';
 
 export interface ConditionSummary {
   name: string;
@@ -39,7 +40,7 @@ export async function listConditions(): Promise<ConditionSummary[]> {
 }
 
 export async function getConditionDetail(name: string): Promise<ConditionDetail> {
-  const [sessionsResult, articlesResult] = await Promise.all([
+  const [sessionsResult, { stored_articles }] = await Promise.all([
     db.query<{
       session_id: string;
       created_at: string;
@@ -68,19 +69,12 @@ export async function getConditionDetail(name: string): Promise<ConditionDetail>
        ORDER BY s.created_at DESC`,
       [name]
     ),
-    db.query<{ source: string; title: string; url: string | null; published_at: string | null }>(
-      `SELECT source, title, url, published_at
-       FROM health_articles
-       WHERE search_vector @@ plainto_tsquery('english', $1)
-       ORDER BY published_at DESC NULLS LAST
-       LIMIT 5`,
-      [name]
-    ),
+    searchHealthContent(name, 5, false),
   ]);
 
   return {
     name,
     sessions: sessionsResult.rows,
-    related_articles: articlesResult.rows,
+    related_articles: stored_articles.map(({ source, title, url, published_at }) => ({ source, title, url, published_at })),
   };
 }

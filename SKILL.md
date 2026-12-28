@@ -22,7 +22,7 @@ Fetches and stores articles from health authority feeds. Always call this before
 
 | Parameter | Type | Default | Notes |
 |---|---|---|---|
-| `sources` | `string[]` | all 7 | `WHO`, `CDC`, `NHS`, `OpenFDA`, `ECDC`, `PAHO`, `AfricaCDC` |
+| `sources` | `string[]` | all 6 | `WHO`, `CDC`, `NHS`, `ECDC`, `PAHO`, `AfricaCDC` |
 
 **Returns:** `{ ingested: number, skipped_duplicates: number }`
 
@@ -50,11 +50,11 @@ Uploads a medical document for the team to review. Uploads never appear in searc
 ---
 
 ### 3. `search_health_content`
-Full-text search across stored articles, ranked by relevance. Optionally runs a live PubMed search in parallel.
+Searches the health guides and news in Pinecone two ways at once, by meaning and by keywords, and returns the best passage of each article with its source, title and link. Returns nothing when no passage is close enough to the question. Optionally runs a live PubMed search in parallel.
 
 | Parameter | Type | Default | Notes |
 |---|---|---|---|
-| `query` | `string` | — | Keywords or medical terms |
+| `query` | `string` | — | A plain question or keywords |
 | `limit` | `integer` | `10` | Max results per source. Range: 1–20 |
 | `include_pubmed` | `boolean` | `true` | Adds ~1–2 s but returns peer-reviewed research |
 

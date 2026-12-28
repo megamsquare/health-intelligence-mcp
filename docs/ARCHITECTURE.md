@@ -126,7 +126,7 @@ Gated surfaces, and how each enforces it:
   gate is `gateTool()`.
 - **Endpoint** `POST /upload` (`src/routes/app-routes.ts`) — team check after `authMiddleware` and
   before multer, so a refused file is never read; answers `403`. Gated, with `ingest_document`.
-  Search and `health://articles/recent` leave uploads and OpenFDA recalls out.
+  Uploads stay in Postgres, so search and `health://articles/recent` never return them.
 - **Resource** `health://conditions/{name}` (`src/register/resources.ts`) — gated because it
   leaks per-session identifiers (`session_id`, `primary_symptom`, `urgency`) across all users for
   a named condition.
@@ -152,12 +152,13 @@ ownership column backing all of the above. Pre-existing rows have `user_id = NUL
 
 ## 6. Data model
 
-Postgres is the single source of truth (`src/db/schema.sql`); this repo is the sole reader/writer
+Health news and guides live in Pinecone (index `health-content`, namespace `articles`), one document
+per passage with its source, title and link. Everything else is in Postgres (`src/db/schema.sql`); this repo is the sole reader/writer
 of every table below.
 
 | Table | Rows represent | Notable |
 |---|---|---|
-| `health_articles` | Ingested news/alert/uploaded-doc items | `source` CHECK-constrained; generated `search_vector` TSVECTOR + GIN index; unique `(source, external_id)` |
+| `health_articles` | Uploaded documents | News rows from before the move to Pinecone remain but are no longer read |
 | `symptom_sessions` | One symptom-check session | `user_id` added by migration 0001; pre-migration rows are `NULL` (unowned) |
 | `plan_tiers` | Admin-defined quota tiers | Seeded with a permanent `free` tier |
 | `api_keys` | Issued API keys (hashed) | Only `key_prefix` ever shown again after creation |

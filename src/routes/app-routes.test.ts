@@ -9,11 +9,12 @@ const { SECRET, query, ingestHealthNews } = vi.hoisted(() => {
   const SECRET = 'made-up-secret-for-tests';
   process.env.SHARED_SECRET = SECRET;
   process.env.TEAM_ALLOWLIST = 'team-user';
+  process.env.PINECONE_API_KEY = 'made-up-key-for-tests';
   return { SECRET, query: vi.fn(), ingestHealthNews: vi.fn() };
 });
 
 vi.mock('../db/client.js', () => ({ db: { query } }));
-vi.mock('../tools/ingest-health-news.js', () => ({ ingestHealthNews }));
+vi.mock('../tools/ingest-health-news.js', () => ({ ingestHealthNews, SOURCES: ['WHO'] }));
 
 const { registerAppRoutes } = await import('./app-routes.js');
 const { registerTools } = await import('../register/tools.js');
