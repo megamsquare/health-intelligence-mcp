@@ -47,7 +47,7 @@ Unit tests: `npm test` (Vitest 4.1.12, `src/**/*.test.ts`, excluded from the bui
 - `src/server.ts` — Express bootstrap; fresh `McpServer` per `/mcp` request; runs migrations before `listen()`.
 - `src/routes/app-routes.ts` — `/mcp`, `/upload`, `/reports/:session_id.pdf`, `/health`, OAuth metadata. `revoke.ts`, `keys.ts`, `orgs.ts`, `usage.ts`, `admin.ts` — server-to-server/admin, gated by `x-server-secret`.
 - `src/middleware/` — JWT verify, revocation, quotas. See **[src/middleware/CLAUDE.md](src/middleware/CLAUDE.md)**.
-- `src/lib/team-allowlist.ts` — fail-closed gate (`TEAM_ALLOWLIST`) for the symptom/report surface. `src/cache/index.ts` — in-memory `AppCache`; `USE_REDIS` is a documented TODO, unimplemented.
+- `src/lib/team-allowlist.ts` — fail-closed gate (`TEAM_ALLOWLIST`) for the symptom/report surface and document upload (`ingest_document`, `POST /upload`). `src/cache/index.ts` — in-memory `AppCache`; `USE_REDIS` is a documented TODO, unimplemented.
 - `src/tools/` — tool implementations (ingest-health-news, ingest-document, search-health-content, symptom-checker, generate-report).
 - `src/symptom/` — triage rule engine. See **[src/symptom/CLAUDE.md](src/symptom/CLAUDE.md)**.
 - `src/pdf/` — report rendering + endpoint. See **[src/pdf/CLAUDE.md](src/pdf/CLAUDE.md)**.
@@ -131,12 +131,12 @@ the report endpoint (`src/pdf/report-generator.ts`, `GET /reports/:session_id.pd
 - `USE_REDIS` is documented but unimplemented — keep it a TODO, not a working toggle.
 - Pre-existing `symptom_sessions` rows have `user_id = NULL` — owned by nobody, not everybody.
 - ~~PDF ingest always failed~~ — **fixed 2026-12-05** (`fix/pdf-parse-v2`): `pdf-parse` 2.x exports classes, and `src/services/document-parser.ts` called the module as a function (the v1 API), so every PDF upload threw. It now uses `new PDFParse({ data }).getText({ pageJoiner: '' })` (no v2 page markers, as v1) and `destroy()`; `@types/pdf-parse` (v1 types) removed. Tests: `src/services/document-parser.test.ts`, PDFs built with `pdf-lib`.
-- Automated tests cover only the document parser so far; the rest is manual e2e scripts; no CI. `scripts/generate-owner-token.ts` exists only on this machine.
+- Automated tests cover only the document parser and the `/mcp` and `/upload` gates (`src/routes/app-routes.test.ts`) so far; the rest is manual e2e scripts; no CI. `scripts/generate-owner-token.ts` exists only on this machine.
 
 ## UNKNOWN / open questions
 
 - ~~Exact repo location of "backend-profile"~~ — resolved: `/Users/megamsquare/Documents/Personal/health/backend-profile`. It's the JWT issuer, minting with `SHARED_SECRET` (see Integrations).
-- ~~Whether `TEAM_ALLOWLIST` is currently set in Render's production env~~ — resolved: **not set, as of 26 Oct 2026.** The gated symptom/report tools are therefore off for everyone, including the team. This is intended, not a bug — stays this way until Michael sets `TEAM_ALLOWLIST` on Render himself.
+- ~~Whether `TEAM_ALLOWLIST` is currently set in Render's production env~~ — resolved: **not set, as of 26 Oct 2026.** The gated symptom/report tools, and document upload since the 2026-12-27 change, are therefore off for everyone, including the team. This is intended, not a bug — stays this way until Michael sets `TEAM_ALLOWLIST` on Render himself.
 - Timing/plan for migrating revocation/quota to the v13.1 durable model — partially resolved: it **is** planned (not just a hypothetical), but **no date** has been set.
 - ~~Whether `generate-owner-token.ts`'s logic should be backed up somewhere safe~~ — resolved: it stays untracked/gitignored in this repo; Michael backs it up in his password manager, never in any repo.
 
@@ -155,4 +155,4 @@ Maintenance rule. Whenever you change code, config, commands, environment variab
 
 ## Last updated
 
-2026-12-24 (dependencies and Node 24). Earlier: 2026-12-05 (code-quality rule pointer). Earlier the same day (PDF ingest fixed for pdf-parse 2; `npm test` with Vitest). Earlier: 2026-10-26
+2026-12-28 (dependencies and Node 24; array requests to `/mcp` refused; document upload limited to the team). Earlier: 2026-12-05 (code-quality rule pointer). Earlier the same day (PDF ingest fixed for pdf-parse 2; `npm test` with Vitest). Earlier: 2026-10-26

@@ -13,7 +13,8 @@ since they're one feature.
   - `authMiddleware` — full gate used by `POST /mcp` and `POST /upload`: verifies the HS256 JWT
     signature against `SHARED_SECRET`, checks `jti` against the revocation cache, enforces
     `calls_per_day` from JWT claims (falls back to a minimal free-tier default only if claims are
-    absent), attaches `req.user`, logs a usage row.
+    absent), attaches `req.user`, logs a usage row. It counts requests, not messages, so
+    `POST /mcp` refuses an array body. `POST /upload` adds a team check after it, before multer.
   - `verifyBearerToken` — signature + revocation check only, no quota, no response writing. Used
     by the PDF report route (`../routes/app-routes.ts`) so "no token", "invalid token", and
     "revoked token" all collapse into the same outward response as other refusals.
@@ -56,4 +57,4 @@ since they're one feature.
 
 Maintenance rule. Whenever you change code, config, commands, environment variables, data structures, routes, integrations or deployment in this repo, update this CLAUDE.md (and any linked folder CLAUDE.md or docs/ARCHITECTURE.md) in the same branch and commit, and update its "Last updated" line. Read this file and the relevant folder CLAUDE.md before opening source files, and open only what the task needs. If a change contradicts a frozen spec named here, stop and ask Michael first. Never leave these files describing code that no longer exists.
 
-Last updated: 2026-10-26
+Last updated: 2026-12-27
