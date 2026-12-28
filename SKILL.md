@@ -3,11 +3,11 @@
 ## When to use this skill
 
 Use this skill whenever a user wants to:
-- Search for health news, disease outbreaks, or drug recalls
+- Search for health news or disease outbreaks
 - Check symptoms or get an urgency assessment
 - Find nearby doctors, hospitals, or clinics
 - Generate a PDF medical report to bring to a doctor
-- Upload a medical document to make it searchable (team keys only)
+- Upload a medical document for the team to review (team keys only)
 - Ask about a specific medical condition
 
 **Server endpoint:** `https://health-intelligence-mcp.onrender.com/mcp`
