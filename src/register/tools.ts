@@ -13,7 +13,7 @@ export interface RegisterToolsContext {
   user?: TeamIdentity;
   /**
    * True only for a `tools/list` request from a non-team caller — tells us to
-   * hide the three gated tools from the tool list. The execution-time guard
+   * hide the gated tools from the tool list. The execution-time guard
    * inside each gated tool's handler is unconditional and runs regardless of
    * this flag: it is the real control, this is only about what's advertised.
    */
@@ -92,8 +92,9 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
   );
 
   // ── ingest_document ─────────────────────────────────────────────────────────
+  // Gated: team-allowlist only. See lib/team-allowlist.ts.
 
-  server.registerTool(
+  const ingestDocumentTool = server.registerTool(
     'ingest_document',
     {
       description:
@@ -119,7 +120,7 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
         destructiveHint: false,
       },
     },
-    async ({ content_base64, filename, mime_type }) => {
+    gateTool('ingest_document', ctx, async ({ content_base64, filename, mime_type }) => {
       try {
         const buffer = Buffer.from(content_base64, 'base64');
         if (buffer.length > 20 * 1024 * 1024) {
@@ -133,8 +134,9 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
           content: [{ type: 'text', text: `Document ingestion failed: ${err instanceof Error ? err.message : String(err)}` }],
         };
       }
-    }
+    })
   );
+  if (ctx.hideGatedToolsFromList) ingestDocumentTool.disable();
 
   // ── search_health_content ───────────────────────────────────────────────────
 
@@ -237,7 +239,7 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
           .min(0)
           .describe('Current step number (0-indexed) from the previous response'),
         answer: z
-          .union([z.string(), z.number(), z.record(z.boolean())])
+          .union([z.string(), z.number(), z.record(z.string(), z.boolean())])
           .describe(
             'Answer for this step: a string for choice questions, an integer for severity, ' +
               'or an object of {key: boolean} for yes/no questions'

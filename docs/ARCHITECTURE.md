@@ -33,6 +33,8 @@ client ──Bearer JWT──▶ authMiddleware (src/middleware/auth.ts)
                          ▼
                        Origin allow-list check (ALLOWED_ORIGINS, src/routes/app-routes.ts)
                          ▼
+                       array body? → 400, JSON-RPC -32600 (it would count as one call)
+                         ▼
                        fire-and-forget usage_log insert
                          ▼
                        hideGatedToolsFromList = (method === 'tools/list' && !isTeamMember(user))
@@ -104,7 +106,7 @@ there are real users: keep the local in-process cache behind the existing `Cache
 (`src/cache/index.ts`) rather than building Redis support speculatively — swapping in
 `ioredis` later is then a config change (implement `Cache`, swap the singleton), not a rewrite.
 
-## 5. Team-allowlist gating (symptom-check / medical-report surface)
+## 5. Team-allowlist gating (symptom-check / medical-report surface, document upload)
 
 Added in the same-day pair of commits `fix: restrict symptom-check tools, PDF reports, and
 session data to team allowlist` and `feat: apply database migrations automatically at startup`.
@@ -116,12 +118,15 @@ session data to team allowlist` and `feat: apply database migrations automatical
 - `logGatedRefusal(entryPoint, user, reason)` — structured `console.log` line for every refusal.
 
 Gated surfaces, and how each enforces it:
-- **Tools** `start_symptom_check`, `answer_symptom_question`, `generate_medical_report`
+- **Tools** `ingest_document`, `start_symptom_check`, `answer_symptom_question`, `generate_medical_report`
   (`src/register/tools.ts`) — wrapped in `gateTool()`, which runs `isTeamMember()` before the
   real handler on every call, and returns a fixed `"This tool is not available."` message
   (never the real error) on refusal. Additionally hidden from `tools/list` for non-team callers
   via `.disable()`, called when `ctx.hideGatedToolsFromList` is true — cosmetic only, the real
   gate is `gateTool()`.
+- **Endpoint** `POST /upload` (`src/routes/app-routes.ts`) — team check after `authMiddleware` and
+  before multer, so a refused file is never read; answers `403`. Gated, with `ingest_document`,
+  because an uploaded document shows in everyone's search.
 - **Resource** `health://conditions/{name}` (`src/register/resources.ts`) — gated because it
   leaks per-session identifiers (`session_id`, `primary_symptom`, `urgency`) across all users for
   a named condition.
