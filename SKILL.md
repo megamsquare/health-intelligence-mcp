@@ -3,7 +3,7 @@
 ## When to use this skill
 
 Use this skill whenever a user wants to:
-- Search for health news, disease outbreaks, or drug recalls
+- Search for health news or disease outbreaks
 - Check symptoms or get an urgency assessment
 - Find nearby doctors, hospitals, or clinics
 - Generate a PDF medical report to bring to a doctor
@@ -178,14 +178,6 @@ Read these resources to give Claude richer context before responding, especially
 6. When done:true → present urgency + likely conditions + recommended action
 7. If urgency is URGENT or EMERGENCY → offer find_specialists
 8. Offer generate_medical_report so they can bring the PDF to a doctor
-```
-
-### Drug recall / safety alert check
-
-```
-1. ingest_health_news(sources=["OpenFDA"])
-2. search_health_content(query="<drug name> recall", include_pubmed=false)
-3. Present results with source and date. Note if no recalls found.
 ```
 
 ### Find a doctor after assessment

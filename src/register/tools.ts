@@ -48,6 +48,7 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
     {
       description:
         'Fetch and store verified health news from WHO, CDC, NHS, OpenFDA, ECDC, PAHO, and Africa CDC. ' +
+        'OpenFDA drug recalls are stored but never returned by search, so an empty search does not mean a medicine has no recall. ' +
         'Call this to refresh the article database before searching. Returns counts of new and duplicate articles. ' +
         'Does NOT search symptoms or conditions — use search_health_content for that.',
       inputSchema: {
@@ -144,14 +145,14 @@ export function registerTools(server: McpServer, ctx: RegisterToolsContext): voi
     'search_health_content',
     {
       description:
-        'Full-text search across stored articles from WHO, CDC, NHS, OpenFDA, ECDC, PAHO, and Africa CDC, with optional live PubMed research search. ' +
+        'Full-text search across stored articles from WHO, CDC, NHS, ECDC, PAHO, and Africa CDC, with optional live PubMed research search. ' +
         'Returns stored articles ranked by relevance plus optional PubMed results. ' +
         'Call ingest_health_news first if stored results are empty. ' +
         'Does NOT diagnose conditions — use start_symptom_check for symptom assessment.',
       inputSchema: {
         query: z
           .string()
-          .describe('Search keywords or medical terms, e.g. "influenza vaccine" or "drug recall metformin"'),
+          .describe('Search keywords or medical terms, e.g. "influenza vaccine" or "malaria prevention"'),
         limit: z.number().int().min(1).max(20).default(10).describe('Max results per source. Hard cap: 20.'),
         include_pubmed: z
           .boolean()

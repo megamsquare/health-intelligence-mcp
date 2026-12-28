@@ -1,5 +1,6 @@
 import { db } from '../db/client.js';
 import { searchPubMed, type PubMedArticle } from '../services/pubmed.js';
+import { SHOWN_SOURCES } from '../resources/articles.js';
 import { TtlCache } from '../lib/cache.js';
 
 interface SearchResult {
@@ -12,14 +13,13 @@ interface SearchResult {
 // Cache results for 5 minutes — health headlines don't change that fast.
 const cache = new TtlCache<string, SearchResult>(5 * 60_000);
 
-// Uploaded documents are left out: they can name medicines, and have no public source to cite.
 async function dbSearch(query: string, limit: number) {
   // Primary: FTS against the stored search_vector column (computed once at insert).
   let result = await db.query(
     `SELECT source, title, summary, url, published_at, tags,
             ts_rank(search_vector, plainto_tsquery('english', $1)) AS rank
      FROM health_articles
-     WHERE source <> 'Upload' AND search_vector @@ plainto_tsquery('english', $1)
+     WHERE ${SHOWN_SOURCES} AND search_vector @@ plainto_tsquery('english', $1)
      ORDER BY rank DESC, published_at DESC NULLS LAST
      LIMIT $2`,
     [query, limit]
@@ -31,7 +31,7 @@ async function dbSearch(query: string, limit: number) {
     result = await db.query(
       `SELECT source, title, summary, url, published_at, tags, 0 AS rank
        FROM health_articles
-       WHERE source <> 'Upload' AND (title ILIKE $1 OR summary ILIKE $1)
+       WHERE ${SHOWN_SOURCES} AND (title ILIKE $1 OR summary ILIKE $1)
        ORDER BY published_at DESC NULLS LAST
        LIMIT $2`,
       [pattern, limit]
@@ -66,7 +66,7 @@ export async function searchHealthContent(
     total: rows.length + pubmedArticles.length,
     hint:
       rows.length === 0
-        ? 'No stored articles matched. The database holds current WHO/CDC/NHS/OpenFDA headlines — try keywords from recent news (e.g. "hantavirus", "vaccine", "recall"). Call ingest_health_news to refresh, or set include_pubmed: true for live PubMed research results.'
+        ? 'No stored articles matched. The database holds current WHO/CDC/NHS headlines — try keywords from recent news (e.g. "hantavirus", "vaccine"). Call ingest_health_news to refresh, or set include_pubmed: true for live PubMed research results.'
         : undefined,
   };
 

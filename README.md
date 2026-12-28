@@ -1464,7 +1464,7 @@ npm run build    # tsc — zero errors expected
 - **Endpoint:** `https://api.fda.gov/drug/enforcement.json`
 - **Auth:** API key optional; raises rate limit from 240 to 1 000 req/min
 - **Docs:** [open.fda.gov/apis](https://open.fda.gov/apis/)
-- **Content:** Drug enforcement actions, recalls, safety alerts
+- **Content:** Drug enforcement actions, recalls, safety alerts. Stored, but never shown in search or recent articles, because they name medicines and have no link to cite
 
 ### ECDC (European Centre for Disease Prevention and Control)
 
