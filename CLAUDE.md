@@ -52,7 +52,7 @@ Unit tests: `npm test` (Vitest 4.1.12, `src/**/*.test.ts`, excluded from the bui
 - `src/lib/team-allowlist.ts` — fail-closed gate (`TEAM_ALLOWLIST`) for the symptom/report surface and document upload (`ingest_document`, `POST /upload`). `src/cache/index.ts` — in-memory `AppCache`; `USE_REDIS` is a documented TODO, unimplemented.
 - `src/tools/` — tool implementations (ingest-health-news, ingest-document, search-health-content, symptom-checker, generate-report).
 - `src/tools/store-articles.ts` — splits articles into cited passages and stores them in Pinecone; `src/index-content.ts` is the fill command, `src/eval/` the search scoring.
-- `src/lib/html-text.ts`, `src/lib/chunk-text.ts` — page text and passage splitting.
+- `src/lib/html-text.ts`, `src/lib/chunk-text.ts` — page text and passage splitting. `src/lib/patient-text.ts` — what patients may read.
 - `src/symptom/` — triage rule engine. See **[src/symptom/CLAUDE.md](src/symptom/CLAUDE.md)**.
 - `src/pdf/` — report rendering + endpoint. See **[src/pdf/CLAUDE.md](src/pdf/CLAUDE.md)**.
 - `src/services/` — external clients (health-feeds, health-guides, pinecone, pubmed, google-maps, icd11, document-parser).
@@ -139,8 +139,8 @@ the report endpoint (`src/pdf/report-generator.ts`, `GET /reports/:session_id.pd
 - `USE_REDIS` is documented but unimplemented — keep it a TODO, not a working toggle.
 - Pre-existing `symptom_sessions` rows have `user_id = NULL` — owned by nobody, not everybody.
 - ~~PDF ingest always failed~~ — **fixed 2026-12-05** (`fix/pdf-parse-v2`): `pdf-parse` 2.x exports classes, and `src/services/document-parser.ts` called the module as a function (the v1 API), so every PDF upload threw. It now uses `new PDFParse({ data }).getText({ pageJoiner: '' })` (no v2 page markers, as v1) and `destroy()`; `@types/pdf-parse` (v1 types) removed. Tests: `src/services/document-parser.test.ts`, PDFs built with `pdf-lib`.
-- Guides leave out treatment sections, but some passages still name common medicines, and phone numbers in them (999, 111, 911) are the source country's. Both need handling before patients see passages.
-- Automated tests cover the document parser, the `/mcp` and `/upload` gates (`src/routes/app-routes.test.ts`), page text, chunking, guides, PubMed abstracts, Pinecone client and content search; the rest is manual e2e scripts; no CI. `scripts/generate-owner-token.ts` exists only on this machine.
+- `src/lib/patient-text.ts` removes medicine names, doses and UK/US phone numbers before anything is stored in Pinecone, and drops PubMed titles and abstracts that name a medicine. It works from name endings and a list, so a brand name on neither can get through. Add it there, then run `npm run index-content` (this refreshes guides; news stored earlier isn't rewritten).
+- Automated tests cover the document parser, the `/mcp` and `/upload` gates (`src/routes/app-routes.test.ts`), page text, the medicine and phone number filter, chunking, guides, PubMed abstracts, Pinecone client and content search; the rest is manual e2e scripts; no CI. `scripts/generate-owner-token.ts` exists only on this machine.
 
 ## UNKNOWN / open questions
 
@@ -164,4 +164,4 @@ Maintenance rule. Whenever you change code, config, commands, environment variab
 
 ## Last updated
 
-2026-12-28 (health content moved from Postgres to Pinecone; meaning and keyword search; OpenFDA removed). Same day: dependencies and Node 24; array requests to `/mcp` refused; document upload limited to the team. Earlier: 2026-12-23 (CDC/NHS guides, repaired WHO/ECDC/PAHO feeds). Earlier: 2026-12-05 (code-quality rule pointer). Earlier the same day (PDF ingest fixed for pdf-parse 2; `npm test` with Vitest). Earlier: 2026-10-26
+2026-12-28 (health content moved from Postgres to Pinecone; meaning and keyword search; medicine names and foreign numbers filtered out; OpenFDA removed). Same day: dependencies and Node 24; array requests to `/mcp` refused; document upload limited to the team. Earlier: 2026-12-23 (CDC/NHS guides, repaired WHO/ECDC/PAHO feeds). Earlier: 2026-12-05 (code-quality rule pointer). Earlier the same day (PDF ingest fixed for pdf-parse 2; `npm test` with Vitest). Earlier: 2026-10-26

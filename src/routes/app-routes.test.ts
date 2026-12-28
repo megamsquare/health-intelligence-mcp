@@ -14,7 +14,7 @@ const { SECRET, query, ingestHealthNews } = vi.hoisted(() => {
 });
 
 vi.mock('../db/client.js', () => ({ db: { query } }));
-vi.mock('../tools/ingest-health-news.js', () => ({ ingestHealthNews }));
+vi.mock('../tools/ingest-health-news.js', () => ({ ingestHealthNews, SOURCES: ['WHO'] }));
 
 const { registerAppRoutes } = await import('./app-routes.js');
 const { registerTools } = await import('../register/tools.js');

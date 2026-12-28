@@ -1,4 +1,5 @@
 import { stripHtml } from '../lib/html-text.js';
+import { namesMedicine } from '../lib/patient-text.js';
 import { TtlCache } from '../lib/cache.js';
 
 const BASE = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
@@ -77,11 +78,13 @@ export async function searchPubMed(query: string, limit = 10): Promise<PubMedArt
   const articles = ids
     .map((id): PubMedArticle | null => {
       const a = result[id];
-      if (!a || typeof a !== 'object') return null;
+      if (!a || typeof a !== 'object' || namesMedicine(a.title ?? '')) return null;
+      // Cutting sentences out of an abstract would change what the study found, so it is left out whole.
+      const abstract = abstracts.get(id) ?? null;
       return {
         external_id: id,
         title: a.title ?? 'Untitled',
-        summary: abstracts.get(id) ?? null,
+        summary: abstract && !namesMedicine(abstract) ? abstract : null,
         url: `https://pubmed.ncbi.nlm.nih.gov/${id}/`,
         published_at: a.pubdate ? new Date(a.pubdate) : null,
         tags: Array.isArray(a.meshterms) ? a.meshterms.slice(0, 5) : [],

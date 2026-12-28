@@ -46,6 +46,13 @@ describe('storeNewArticles', () => {
     expect(new Set(upsertPassages.mock.calls[0][0].map(p => p.url))).toEqual(new Set(['https://www.nhs.uk/b/']));
   });
 
+  it('stores no medicine names and never an article with one in its title', async () => {
+    const guide = article('https://www.nhs.uk/a/');
+    const recall = { ...article('https://www.nhs.uk/b/'), title: 'Metformin recall' };
+    expect(await storeNewArticles([{ ...guide, summary: 'Rest. Take paracetamol.' }, recall])).toBe(1);
+    expect(upsertPassages.mock.calls[0][0].map(p => p.chunk_text)).toEqual(['Malaria\nRest.']);
+  });
+
   it('never stores an article that has no link to cite', async () => {
     expect(await storeNewArticles([article(null)])).toBe(0);
     expect(upsertPassages).not.toHaveBeenCalled();
