@@ -33,7 +33,7 @@ A remote [Model Context Protocol](https://modelcontextprotocol.io) server that g
 ## Features
 
 - **Health news ingestion** — fetch and deduplicate articles from WHO, CDC, NHS, OpenFDA, ECDC, PAHO, and Africa CDC into PostgreSQL with a full-text search index
-- **Document ingestion** — upload any medical PDF, DOCX, TXT, Markdown, CSV, or JSON file; SHA-256 deduplicated and indexed for FTS and symptom assessment enrichment
+- **Document ingestion** (team only) — upload any medical PDF, DOCX, TXT, Markdown, CSV, or JSON file; SHA-256 deduplicated and indexed for FTS and symptom assessment enrichment
 - **Research search** — PostgreSQL FTS ranked by relevance, with optional live PubMed search
 - **Multi-step symptom checker** — 6-step clinical history flow (primary symptom → duration → severity → associated symptoms → medical history → emergency flags) with persistent session state in PostgreSQL
 - **Urgency assessment** — rule-based engine returning `EMERGENCY / URGENT / SOON / ROUTINE` with likely conditions and recommended action
@@ -264,7 +264,7 @@ npm start
 | `PUBMED_API_KEY` | Recommended | NCBI API key. Without it, PubMed requests are rate-limited to 3/s. Get one free at [ncbi.nlm.nih.gov/account](https://www.ncbi.nlm.nih.gov/account/) |
 | `GOOGLE_MAPS_API_KEY` | Yes | Required for `find_specialists`. The key must have **Geocoding API** and **Places API** enabled in GCP Console |
 | `OPENFDA_API_KEY` | Optional | Raises OpenFDA rate limit from 240 to 1 000 req/min. Get one at [open.fda.gov/apis/authentication](https://open.fda.gov/apis/authentication/) |
-| `TEAM_ALLOWLIST` | No (fails closed) | Comma-separated JWT `sub`/email values allowed to use `start_symptom_check`, `answer_symptom_question`, `generate_medical_report`, the session/condition-detail resources, and `pre-appointment-prep`'s session lookup. Unset or empty refuses everyone, including the team |
+| `TEAM_ALLOWLIST` | No (fails closed) | Comma-separated JWT `sub`/email values allowed to use `ingest_document`, `POST /upload`, `start_symptom_check`, `answer_symptom_question`, `generate_medical_report`, the session/condition-detail resources, and `pre-appointment-prep`'s session lookup. Unset or empty refuses everyone, including the team |
 | `USE_REDIS` | No | Set to `true` to enable Redis-backed rate limiting. Defaults to `false` (in-memory) |
 | `PORT` | No | HTTP port. Defaults to `3000`. Render injects this automatically |
 | `NODE_ENV` | No | Set to `production` by `render.yaml`. Has no functional effect currently but recommended for Express best-practices |
@@ -425,7 +425,7 @@ Tokens are HS256 JWTs signed with the `SHARED_SECRET` shared between the backend
 
 ## MCP Tools
 
-All tools are registered on a fresh `McpServer` instance per request (stateless transport). Tool calls return MCP-structured `content` arrays; errors set `isError: true` with a human-readable message Claude can relay.
+All tools are registered on a fresh `McpServer` instance per request (stateless transport). `POST /mcp` takes one JSON-RPC message per request; an array is refused with HTTP 400. Tool calls return MCP-structured `content` arrays; errors set `isError: true` with a human-readable message Claude can relay.
 
 ---
 
@@ -453,6 +453,8 @@ Annotations: `readOnlyHint: false` · `destructiveHint: false` · `openWorldHint
 ---
 
 ### `ingest_document`
+
+**Team only:** limited to `TEAM_ALLOWLIST`, like `POST /upload`, because an uploaded document shows in everyone's search. Other keys don't see the tool and are refused.
 
 Upload a medical document to make its contents searchable and available for symptom assessment enrichment. Accepts the file as a base64-encoded string. Duplicate uploads of the same file are silently ignored (SHA-256 dedup).
 
@@ -971,7 +973,7 @@ The server requires an `Authorization` header that the Claude Desktop Connectors
 
 ### Verify the connection
 
-Ask Claude: *"List the tools, resources, and prompts available from the health-intelligence server."* Claude should respond with all seven tools, four resources, and four prompts.
+Ask Claude: *"List the tools, resources, and prompts available from the health-intelligence server."* Claude should respond with three tools (seven for a key on `TEAM_ALLOWLIST`), four resources, and four prompts.
 
 ---
 
@@ -1096,7 +1098,7 @@ In the UI, use URL `http://localhost:3000/mcp` with transport **Streamable HTTP*
 
 ### Using the tools
 
-Click the **Tools** tab in the left panel to see all seven tools. Click any tool name to expand its input form. Fill in the fields and click **Run Tool** to execute.
+Click the **Tools** tab in the left panel to see the tools: three, or seven for a key on `TEAM_ALLOWLIST`. Click any tool name to expand its input form. Fill in the fields and click **Run Tool** to execute.
 
 #### `ingest_health_news`
 
@@ -1411,7 +1413,7 @@ Expected output: 11 `✅ PASS` lines and a completion message.
 # Health check
 curl http://localhost:3000/health
 
-# tools/list — confirm all seven tools are registered
+# tools/list — three tools, or seven for a key on TEAM_ALLOWLIST
 curl -s -X POST http://localhost:3000/mcp \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \

@@ -7,7 +7,7 @@ Use this skill whenever a user wants to:
 - Check symptoms or get an urgency assessment
 - Find nearby doctors, hospitals, or clinics
 - Generate a PDF medical report to bring to a doctor
-- Upload a medical document to make it searchable
+- Upload a medical document to make it searchable (team keys only)
 - Ask about a specific medical condition
 
 **Server endpoint:** `https://health-intelligence-mcp.onrender.com/mcp`
@@ -31,6 +31,8 @@ Fetches and stores articles from health authority feeds. Always call this before
 ---
 
 ### 2. `ingest_document`
+**Team keys only.** Other keys don't see this tool and are refused.
+
 Uploads a medical document so its contents become searchable and usable as citation sources in symptom assessments.
 
 | Parameter | Type | Required | Notes |
@@ -199,7 +201,7 @@ Read these resources to give Claude richer context before responding, especially
 4. Present results sorted by distance. Include rating and Maps link.
 ```
 
-### Upload and search a custom document
+### Upload and search a custom document (team keys only)
 
 ```
 1. Receive file from user (read as base64)
